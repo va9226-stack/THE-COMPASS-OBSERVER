@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,7 +12,8 @@ import { useFluxCapacitor } from '@/lib/flux-capacitor';
 import FluxControls from './flux-controls';
 import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
-
+import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
+import { applyFluxEvent, applyConscienceEvent, type FluxEvent, type ConscienceEvent } from '@/lib/math-core';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -39,38 +40,64 @@ export default function OctagonAlchemist() {
   ]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
+  const [nodes, setNodes] = useState<HypergraphNode[]>(hypergraphNodes);
 
   const addLog = (type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   };
 
-  const {
-    coreState,
-    engageBeacon: engageCoreBeacon,
-    reinforceValues,
-    toggleEthicalDriftResistance,
-    disengageBeacon,
-  } = useConscientiousnessCore((event) => {
-    addLog('system', event);
-  });
+  const applyEventToNodes = (event: FluxEvent | ConscienceEvent) => {
+    setNodes(currentNodes =>
+      currentNodes.map(node => {
+        const newNode = { ...node };
+        if ('direction' in event || event.type.includes('flux') || event.type.includes('anchor')) {
+            applyFluxEvent(newNode, event as FluxEvent);
+        } else {
+            applyConscienceEvent(newNode, event as ConscienceEvent);
+        }
+        return newNode;
+      })
+    );
+  };
 
   const {
-    fluxState,
+    resistanceEngaged,
+    engageBeacon,
+    reinforceValues,
+    toggleEthicalDriftResistance,
+  } = useConscientiousnessCore(addLog.bind(null, 'system'));
+
+  const {
     engageFluxCapacitor,
     temporalShift,
     realityFluxBurst,
     stabilizeFlux,
     fluxOverload,
     dimensionalAnchorToggle,
-  } = useFluxCapacitor((event) => {
-    addLog('system', event);
-  }, coreState.resistanceEngaged);
+  } = useFluxCapacitor(addLog.bind(null, 'system'), resistanceEngaged);
+
 
   const handleEngageBeacon = () => {
-    engageCoreBeacon();
-    stabilizeFlux();
-    // The beacon is a one-shot stabilization effect.
-    setTimeout(() => disengageBeacon(), 1000);
+    const event = engageBeacon();
+    applyEventToNodes(event);
+  };
+  
+  const handleReinforceValues = () => {
+    const event = reinforceValues();
+    applyEventToNodes(event);
+  };
+
+  const handleToggleResistance = () => {
+      const event = toggleEthicalDriftResistance();
+      if(event.engaged) {
+        // Immediately apply the dampening effect when resistance is turned on
+        applyEventToNodes(event);
+      }
+  };
+
+  const handleStabilizeFlux = () => {
+      const event = stabilizeFlux();
+      applyEventToNodes(event);
   };
 
 
@@ -78,7 +105,7 @@ export default function OctagonAlchemist() {
     if (isProcessing) return;
     setIsProcessing(true);
     addLog('system', 'Digesting code essence...');
-    engageFluxCapacitor();
+    applyEventToNodes(engageFluxCapacitor());
 
     try {
       const encoder = new TextEncoder();
@@ -94,7 +121,7 @@ export default function OctagonAlchemist() {
 
       // Check for anomalies
       for (const byte of hashArray) {
-        if (byte > 200) { // Condition to trigger anomaly
+        if (byte > 200 * (resistanceEngaged ? 1.5 : 1)) { // Harder to trigger anomaly with resistance
           addLog('system', 'Anomaly detected! Querying the void...');
           const digest = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
           const result = await triggerAnomalyGeneration(digest);
@@ -110,6 +137,21 @@ export default function OctagonAlchemist() {
       setIsProcessing(false);
     }
   };
+
+  // Derive metrics for the control panels from the first node as a representation of the system's state.
+  const displayMetrics = useMemo(() => {
+    const firstNode = nodes[0];
+    return {
+        flux_level: nodes.reduce((acc, n) => acc + n.flux_level, 0) / nodes.length,
+        temporal_phase: firstNode.temporal_phase,
+        reality_coherence: 0.88, // This is now a constant in the new model, can be reintroduced if needed
+        processing_multiplier: firstNode.processing_multiplier,
+        dimensional_anchor: firstNode.dimensional_anchor,
+        ethicalAlignment: firstNode.ethical_alignment,
+        isBeaconActive: firstNode.ethical_alignment === 'harmony' && firstNode.flux_level <= 1.21,
+        resistanceEngaged: resistanceEngaged,
+    };
+  }, [nodes, resistanceEngaged]);
 
   return (
     <div className="w-full max-w-7xl mx-auto flex flex-col gap-8">
@@ -158,24 +200,24 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <OctagonNexus animationTrigger={animationTrigger} fluxState={fluxState} coreState={coreState} />
+            <OctagonNexus animationTrigger={animationTrigger} nodes={nodes} />
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <FluxControls 
-                fluxState={fluxState}
+                fluxState={displayMetrics}
                 actions={{
-                  temporalShift,
-                  realityFluxBurst,
-                  stabilizeFlux,
-                  fluxOverload,
-                  dimensionalAnchorToggle,
+                  temporalShift: (dir) => applyEventToNodes(temporalShift(dir)),
+                  realityFluxBurst: () => applyEventToNodes(realityFluxBurst()),
+                  stabilizeFlux: handleStabilizeFlux,
+                  fluxOverload: () => applyEventToNodes(fluxOverload()),
+                  dimensionalAnchorToggle: () => applyEventToNodes(dimensionalAnchorToggle()),
                 }}
               />
               <ConscientiousnessCoreControls
-                coreState={coreState}
+                coreState={displayMetrics}
                 actions={{
                   engageBeacon: handleEngageBeacon,
-                  reinforceValues,
-                  toggleEthicalDriftResistance,
+                  reinforceValues: handleReinforceValues,
+                  toggleEthicalDriftResistance: handleToggleResistance,
                 }}
               />
             </div>

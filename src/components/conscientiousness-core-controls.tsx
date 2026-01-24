@@ -2,11 +2,16 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { ConscientiousnessState } from '@/lib/conscientiousness-core';
 import { Shield, Rss, Palette } from 'lucide-react';
 
+interface ConscientiousnessStateMetrics {
+    isBeaconActive: boolean;
+    ethicalAlignment: string;
+    resistanceEngaged: boolean;
+}
+
 interface ConscientiousnessCoreControlsProps {
-  coreState: ConscientiousnessState;
+  coreState: ConscientiousnessStateMetrics;
   actions: {
     engageBeacon: () => void;
     reinforceValues: () => void;

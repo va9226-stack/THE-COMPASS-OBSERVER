@@ -2,10 +2,17 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { FluxState } from '@/lib/flux-capacitor';
+
+interface FluxStateMetrics {
+    flux_level: number;
+    temporal_phase: number;
+    reality_coherence: number;
+    processing_multiplier: number;
+    dimensional_anchor: boolean;
+}
 
 interface FluxControlsProps {
-  fluxState: FluxState;
+  fluxState: FluxStateMetrics;
   actions: {
     temporalShift: (direction: 'forward' | 'backward') => void;
     realityFluxBurst: () => void;

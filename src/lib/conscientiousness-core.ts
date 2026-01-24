@@ -1,21 +1,18 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-
-export type ConscientiousnessState = {
-    isBeaconActive: boolean;
-    ethicalAlignment: 'neutral' | 'harmony' | 'dissonance';
-    resistanceEngaged: boolean;
-};
+import type { ConscienceEvent } from './math-core';
 
 export type ConscientiousnessEventListener = (event: string) => void;
 
+export type ConscientiousnessState = {
+    resistanceEngaged: boolean;
+};
+
+// This hook is now a stateless event dispatcher.
+// It manages the resistance toggle and returns event objects.
 export function useConscientiousnessCore(listener: ConscientiousnessEventListener) {
-    const [coreState, setCoreState] = useState<ConscientiousnessState>({
-        isBeaconActive: false,
-        ethicalAlignment: 'neutral',
-        resistanceEngaged: false,
-    });
+    const [resistanceEngaged, setResistanceEngaged] = useState(false);
 
     const broadcastEvent = useCallback((event: string) => {
         try {
@@ -25,43 +22,33 @@ export function useConscientiousnessCore(listener: ConscientiousnessEventListene
         }
     }, [listener]);
 
-    const engageBeacon = useCallback(() => {
-        setCoreState(s => ({ ...s, isBeaconActive: true }));
-        broadcastEvent('💡 CONSCIENTIOUSNESS BEACON: Engaged. Radiating stabilizing field.');
-        // This will be used to call stabilizeFlux in the main component.
+    const engageBeacon = useCallback((): ConscienceEvent => {
+        broadcastEvent('💡 CONSCIENTIOUSNESS BEACON: Engaged. Radiating stabilizing field across all nodes.');
+        return { type: 'engage_beacon' };
     }, [broadcastEvent]);
 
-    const reinforceValues = useCallback(() => {
-        setCoreState(s => {
-            const alignments: ConscientiousnessState['ethicalAlignment'][] = ['neutral', 'harmony', 'dissonance'];
-            const nextIndex = (alignments.indexOf(s.ethicalAlignment) + 1) % alignments.length;
-            const newAlignment = alignments[nextIndex];
-            broadcastEvent(`🎨 VALUES REINFORCED: Nodes aligned to ${newAlignment.toUpperCase()}.`);
-            return { ...s, ethicalAlignment: newAlignment };
-        });
+    const reinforceValues = useCallback((): ConscienceEvent => {
+        broadcastEvent(`🎨 VALUES REINFORCED: Node alignments cycled.`);
+        return { type: 'reinforce_values' };
     }, [broadcastEvent]);
 
     const toggleEthicalDriftResistance = useCallback(() => {
-        setCoreState(s => {
-            const newState = !s.resistanceEngaged;
-            if (newState) {
-                broadcastEvent('🛡️ ETHICAL DRIFT RESISTANCE: Engaged. Flux effects dampened.');
-            } else {
-                broadcastEvent('🌊 ETHICAL DRIFT RESISTANCE: Disengaged. Flux effects restored.');
-            }
-            return { ...s, resistanceEngaged: newState };
-        });
-    }, [broadcastEvent]);
+        const newState = !resistanceEngaged;
+        if (newState) {
+            broadcastEvent('🛡️ ETHICAL DRIFT RESISTANCE: Engaged. Flux effects dampened.');
+        } else {
+            broadcastEvent('🌊 ETHICAL DRIFT RESISTANCE: Disengaged. Flux effects restored.');
+        }
+        setResistanceEngaged(newState);
+        // This action directly applies the dampening effect when toggled on.
+        return { type: 'ethical_drift_resistance' as const, engaged: newState };
+    }, [broadcastEvent, resistanceEngaged]);
 
-    const disengageBeacon = useCallback(() => {
-         setCoreState(s => ({ ...s, isBeaconActive: false }));
-    }, []);
 
     return {
-        coreState,
+        resistanceEngaged,
         engageBeacon,
         reinforceValues,
         toggleEthicalDriftResistance,
-        disengageBeacon,
     };
 }
