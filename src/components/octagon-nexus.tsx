@@ -54,35 +54,35 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const drawNode = useCallback((ctx: CanvasRenderingContext2D, node: DrawableNode) => {
     const { canvas_x, canvas_y, highlighted, highlightColor } = node;
     
-    // Core physics calculation
-    const { effective_flux, projected_processing } = calculateNodeOutput(node);
+    // Core physics calculation for ambient effects
+    const { effective_flux } = calculateNodeOutput(node);
 
-    // --- Start with base values ---
-    let radius = node.canvas_radius * projected_processing;
+    // --- Base values from node state ---
+    let radius = node.canvas_radius * node.visual.scale;
     let color = alignmentColors[node.ethical_alignment] || alignmentColors.neutral;
-    let glow = effective_flux > 1.25 ? (effective_flux - 1.25) * 20 : 0;
-    let glowColor = 'hsl(var(--accent))';
     let lineWidth = 1.5;
 
-    // --- Apply Highlight Effects (Interaction) ---
+    // --- Glow & Highlight Effects ---
+    // Ambient glow from high flux
+    let glowAmount = effective_flux > 1.25 ? (effective_flux - 1.25) * 15 : 0;
+    let glowColor = 'hsl(var(--accent))';
+
+    // Event-driven glow
+    if (node.visual.glow) {
+      glowAmount = Math.max(glowAmount, 15);
+    }
+    
+    // Interaction-driven highlight
     if (highlighted) {
       radius *= 1.15;
       color = highlightColor;
-      glow = Math.max(glow, 20);
+      glowAmount = Math.max(glowAmount, 25);
       glowColor = highlightColor;
       lineWidth = 3;
     }
     
-    // --- Special case for beacon ---
-    if (node.ethical_alignment === 'harmony' && node.flux_level <= 1.21) {
-        color = alignmentColors.harmony;
-        glow = 10;
-        glowColor = color;
-    }
-
-
     // --- Draw ---
-    ctx.shadowBlur = glow;
+    ctx.shadowBlur = glowAmount;
     ctx.shadowColor = glowColor;
 
     ctx.beginPath();
@@ -164,8 +164,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         return;
     };
     
-    const firstNode = drawableNodes[0];
-    const { projected_processing, stability } = calculateNodeOutput(firstNode);
+    // Use the first node's output for global effects
+    const { projected_processing, stability } = calculateNodeOutput(drawableNodes[0]);
 
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
@@ -177,9 +177,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.save();
     ctx.beginPath();
     ctx.strokeStyle = `hsla(180, 100%, 50%, ${stability})`;
-    ctx.lineWidth = firstNode.dimensional_anchor ? 2 : 1;
+    ctx.lineWidth = drawableNodes[0].dimensional_anchor ? 2 : 1;
     let currentBoundaryRadius = boundaryRadius;
-    if (!firstNode.dimensional_anchor) { // Expand or ripple under dimensional drift
+    if (!drawableNodes[0].dimensional_anchor) { // Expand or ripple under dimensional drift
         const ripple = Math.sin(Date.now() / 300) * 5 * projected_processing;
         currentBoundaryRadius += ripple;
     }
@@ -194,7 +194,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 15]);
       
-      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * projected_processing * (firstNode.temporal_phase + 1);
+      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * projected_processing * (drawableNodes[0].temporal_phase + 1);
       ctx.lineDashOffset = lineDashOffset;
 
       ctx.beginPath();
