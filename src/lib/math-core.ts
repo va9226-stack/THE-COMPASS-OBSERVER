@@ -10,6 +10,7 @@ export type FluxEvent = {
 
 export type ConscienceEvent = {
     type: 'engage_beacon' | 'reinforce_values' | 'ethical_drift_resistance';
+    engaged?: boolean;
 };
 
 /**
@@ -52,15 +53,15 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
       node.processing_multiplier = 1.0;
       break;
     case 'reinforce_values':
-        const alignments: HypergraphNode['ethical_alignment'][] = ['neutral', 'harmony', 'dissonance'];
-        const nextIndex = (alignments.indexOf(node.ethical_alignment) + 1) % alignments.length;
-        node.ethical_alignment = alignments[nextIndex];
+      node.ethical_alignment = 'harmony';
       break;
     case 'ethical_drift_resistance':
-        // This is a toggle in the UI, but the logic here is to apply a resistance effect once.
-        // The actual state of resistance is held outside the node.
+      // This is a toggle in the UI, but the logic here is to apply a resistance effect once.
+      // The actual state of resistance is held outside the node.
+      if (event.engaged) {
         node.temporal_phase *= 0.5;
         node.processing_multiplier = Math.min(node.processing_multiplier, 1.2);
+      }
       break;
   }
 }
