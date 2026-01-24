@@ -14,7 +14,6 @@ type DrawableNode = HypergraphNode & {
   radius: number;
   highlighted: boolean;
   highlightColor: string;
-  baseColor: string;
 };
 
 
@@ -51,31 +50,63 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
 
   const alignmentColors = {
     neutral: 'hsl(var(--primary))',
-    harmony: 'hsl(var(--chart-2))', // Green
+    harmony: 'hsl(var(--chart-4))', // Gold/Yellow
     dissonance: 'hsl(var(--chart-1))', // Red/Orange
   };
 
-  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: DrawableNode, currentFluxState: FluxState) => {
-    const { x, y, radius: baseRadius, highlighted, highlightColor, baseColor } = octagon;
-    const { flux_level } = currentFluxState;
-    
-    // HYPERGRAPH physics: density/Information_Mass -> node size based on flux
+  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: DrawableNode, currentFluxState: FluxState, currentCoreState: ConscientiousnessState) => {
+    const { x, y, radius: baseRadius, highlighted, highlightColor, ethical_alignment } = octagon;
+    const { flux_level, temporal_phase, processing_multiplier } = currentFluxState;
+    const { isBeaconActive, resistanceEngaged } = currentCoreState;
+
+    // --- Start with base values ---
     let radius = baseRadius;
-    if (highlighted) {
-      radius *= 1.15;
-    }
-    // fluxPulse effect
+    let color = alignmentColors[ethical_alignment] || alignmentColors.neutral;
+    let glow = 0;
+    let glowColor = 'hsl(var(--accent))';
+    let lineWidth = 1.5;
+
+    // --- Apply Conscientiousness Core Effects (Stabilizing) ---
+    if (isBeaconActive) {
+        color = alignmentColors.harmony; // Beacon makes everything gold/harmony
+        glow = 10;
+        glowColor = color;
+        // flux effects are suppressed by returning early here, or dampening them
+    } 
+    
+    // --- Apply Flux Capacitor Effects (Chaotic) ---
+    const dampening = resistanceEngaged ? 0.3 : 1;
+
+    // fluxPulse / overload effect
     if (flux_level > 1.5) {
-        radius *= 1.0 + (flux_level - 1.5) * 0.2;
+        radius *= 1.0 + ((flux_level - 1.5) * 0.2 * dampening);
+        glow = Math.max(glow, (flux_level - 1.5) * 20 * dampening);
+    }
+    if (flux_level > 2.0) { // Overload
+        radius = baseRadius * (1 + 0.5 * dampening);
+        glow = Math.max(glow, 30 * dampening);
     }
 
-    // fluxPulse glow
-    if (flux_level > 1.7) {
-        ctx.shadowBlur = (flux_level - 1.7) * 20;
-        ctx.shadowColor = 'hsl(var(--accent))';
-    } else {
-        ctx.shadowBlur = 0;
+    // temporal_shift effect
+    radius *= 1 + (Math.abs(temporal_phase) * 0.5 * dampening);
+    
+    // reality_flux_burst effect
+    if (processing_multiplier > 1.2) {
+         glow = Math.max(glow, (processing_multiplier - 1) * 10 * dampening);
     }
+    
+    // --- Apply Highlight Effects (Interaction) ---
+    if (highlighted) {
+      radius *= 1.15;
+      color = highlightColor;
+      glow = Math.max(glow, 20);
+      glowColor = highlightColor;
+      lineWidth = 3;
+    }
+
+    // --- Draw ---
+    ctx.shadowBlur = glow;
+    ctx.shadowColor = glowColor;
 
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
@@ -84,22 +115,19 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     }
     ctx.closePath();
 
-    // HYPERGRAPH physics: gravity/Significance_Pull -> line width and fill
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    
     if (highlighted) {
-      ctx.strokeStyle = highlightColor;
-      ctx.lineWidth = Math.max(2, 1 + (flux_level - 1.21) * 2.5);
-      ctx.fillStyle = `${highlightColor}33`; // Faint fill
+      ctx.fillStyle = `${color}33`; // Faint fill
       ctx.fill();
-    } else {
-      // ethicalGlow effect is handled by baseColor
-      ctx.strokeStyle = baseColor;
-      ctx.lineWidth = flux_level > 1.5 ? 2 : 1; // Thicker lines for non-highlighted nodes in high flux
     }
+    
     ctx.stroke();
     
-    // Reset shadow for other elements
+    // Reset shadow
     ctx.shadowBlur = 0;
-  }, []);
+  }, [alignmentColors]);
 
   const drawPulse = useCallback((ctx: CanvasRenderingContext2D, pulse: Pulse) => {
     ctx.beginPath();
@@ -123,8 +151,8 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     const octagonRadius = size * 0.08;
 
     // Bounding box of the source data
-    const dataWidth = 700;
-    const dataHeight = 600;
+    const dataWidth = 750;
+    const dataHeight = 540;
 
     // Scaling factors
     const scaleX = (size - octagonRadius * 2) / dataWidth;
@@ -140,7 +168,6 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
         radius: octagonRadius,
         highlighted: false,
         highlightColor: `hsl(var(--accent))`,
-        baseColor: alignmentColors[node.ethical_alignment] || alignmentColors.neutral,
     }));
     setNodes(newNodes);
   }, []);
@@ -214,7 +241,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     });
 
     // --- Draw Octagons (Knots) ---
-    nodes.forEach(octagon => drawOctagon(ctx, octagon, fluxState));
+    nodes.forEach(octagon => drawOctagon(ctx, octagon, fluxState, coreState));
 
     animationFrameId.current = requestAnimationFrame(animate);
   }, [nodes, drawOctagon, drawPulse, fluxState, coreState]);
@@ -237,7 +264,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     setNodes(ns => 
         ns.map(n => ({
             ...n,
-            baseColor: alignmentColors[coreState.ethicalAlignment],
+            ethical_alignment: coreState.ethicalAlignment,
         }))
     );
   }, [coreState.ethicalAlignment]);
