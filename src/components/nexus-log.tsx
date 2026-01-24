@@ -51,7 +51,7 @@ export default function NexusLog({ logs }: NexusLogProps) {
             {logs.map(log => (
               <div key={log.id} className={cn('flex items-start gap-3 text-sm font-mono', logTypeStyles[log.type])}>
                 <span className="mt-0.5">{logTypeIcons[log.type]}</span>
-                <p className="flex-1 break-words">{log.content}</p>
+                <p className="flex-1 break-words whitespace-pre-wrap">{log.content}</p>
               </div>
             ))}
           </div>

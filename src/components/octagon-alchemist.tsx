@@ -8,6 +8,8 @@ import OctagonNexus, { type AnimationTrigger } from '@/components/octagon-nexus'
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
 import { triggerAnomalyGeneration } from '@/app/actions';
 import { Loader2 } from 'lucide-react';
+import { useFluxCapacitor } from '@/lib/flux-capacitor';
+import FluxControls from './flux-controls';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -35,14 +37,27 @@ export default function OctagonAlchemist() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
 
-  const addLog = (type: 'letters' | 'anomaly' | 'system', content: string) => {
+  const addLog = (type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   };
+
+  const {
+    fluxState,
+    engageFluxCapacitor,
+    temporalShift,
+    realityFluxBurst,
+    stabilizeFlux,
+    fluxOverload,
+    dimensionalAnchorToggle,
+  } = useFluxCapacitor((event) => {
+    addLog('system', event);
+  });
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
     addLog('system', 'Digesting code essence...');
+    engageFluxCapacitor();
 
     try {
       const encoder = new TextEncoder();
@@ -121,8 +136,18 @@ export default function OctagonAlchemist() {
           <NexusLog logs={logs} />
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="lg:col-span-2 flex flex-col gap-6">
             <OctagonNexus animationTrigger={animationTrigger} />
+            <FluxControls 
+              fluxState={fluxState}
+              actions={{
+                temporalShift,
+                realityFluxBurst,
+                stabilizeFlux,
+                fluxOverload,
+                dimensionalAnchorToggle,
+              }}
+            />
         </div>
       </div>
     </div>
