@@ -10,6 +10,9 @@ import { triggerAnomalyGeneration } from '@/app/actions';
 import { Loader2 } from 'lucide-react';
 import { useFluxCapacitor } from '@/lib/flux-capacitor';
 import FluxControls from './flux-controls';
+import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
+import ConscientiousnessCoreControls from './conscientiousness-core-controls';
+
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -42,6 +45,16 @@ export default function OctagonAlchemist() {
   };
 
   const {
+    coreState,
+    engageBeacon: engageCoreBeacon,
+    reinforceValues,
+    toggleEthicalDriftResistance,
+    disengageBeacon,
+  } = useConscientiousnessCore((event) => {
+    addLog('system', event);
+  });
+
+  const {
     fluxState,
     engageFluxCapacitor,
     temporalShift,
@@ -51,7 +64,15 @@ export default function OctagonAlchemist() {
     dimensionalAnchorToggle,
   } = useFluxCapacitor((event) => {
     addLog('system', event);
-  });
+  }, coreState.resistanceEngaged);
+
+  const handleEngageBeacon = () => {
+    engageCoreBeacon();
+    stabilizeFlux();
+    // The beacon is a one-shot stabilization effect.
+    setTimeout(() => disengageBeacon(), 1000);
+  };
+
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
@@ -137,17 +158,27 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <OctagonNexus animationTrigger={animationTrigger} fluxState={fluxState} />
-            <FluxControls 
-              fluxState={fluxState}
-              actions={{
-                temporalShift,
-                realityFluxBurst,
-                stabilizeFlux,
-                fluxOverload,
-                dimensionalAnchorToggle,
-              }}
-            />
+            <OctagonNexus animationTrigger={animationTrigger} fluxState={fluxState} coreState={coreState} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <FluxControls 
+                fluxState={fluxState}
+                actions={{
+                  temporalShift,
+                  realityFluxBurst,
+                  stabilizeFlux,
+                  fluxOverload,
+                  dimensionalAnchorToggle,
+                }}
+              />
+              <ConscientiousnessCoreControls
+                coreState={coreState}
+                actions={{
+                  engageBeacon: handleEngageBeacon,
+                  reinforceValues,
+                  toggleEthicalDriftResistance,
+                }}
+              />
+            </div>
         </div>
       </div>
     </div>
