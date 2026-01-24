@@ -53,11 +53,26 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
   };
 
   const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: Octagon, currentFluxState: FluxState) => {
-    const { x, y, highlighted, highlightColor } = octagon;
+    const { x, y, radius: baseRadius, highlighted, highlightColor, baseColor } = octagon;
     const { flux_level } = currentFluxState;
     
-    // HYPERGRAPH physics: density/Information_Mass -> highlighted knots are larger
-    const radius = highlighted ? octagon.radius * 1.15 : octagon.radius;
+    // HYPERGRAPH physics: density/Information_Mass -> node size based on flux
+    let radius = baseRadius;
+    if (highlighted) {
+      radius *= 1.15;
+    }
+    // fluxPulse effect
+    if (flux_level > 1.5) {
+        radius *= 1.0 + (flux_level - 1.5) * 0.2;
+    }
+
+    // fluxPulse glow
+    if (flux_level > 1.7) {
+        ctx.shadowBlur = (flux_level - 1.7) * 20;
+        ctx.shadowColor = 'hsl(var(--accent))';
+    } else {
+        ctx.shadowBlur = 0;
+    }
 
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
@@ -66,17 +81,21 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     }
     ctx.closePath();
 
+    // HYPERGRAPH physics: gravity/Significance_Pull -> line width and fill
     if (highlighted) {
       ctx.strokeStyle = highlightColor;
-      // HYPERGRAPH physics: gravity/Significance_Pull -> thicker lines based on flux level
       ctx.lineWidth = Math.max(2, 1 + (flux_level - 1.21) * 2.5);
       ctx.fillStyle = `${highlightColor}33`; // Faint fill
       ctx.fill();
     } else {
-      ctx.strokeStyle = octagon.baseColor;
-      ctx.lineWidth = 1;
+      // ethicalGlow effect is handled by baseColor
+      ctx.strokeStyle = baseColor;
+      ctx.lineWidth = flux_level > 1.5 ? 2 : 1; // Thicker lines for non-highlighted nodes in high flux
     }
     ctx.stroke();
+    
+    // Reset shadow for other elements
+    ctx.shadowBlur = 0;
   }, []);
 
   const drawPulse = useCallback((ctx: CanvasRenderingContext2D, pulse: Pulse) => {
