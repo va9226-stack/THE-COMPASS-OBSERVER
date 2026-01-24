@@ -4,8 +4,11 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import type { FluxState } from '@/lib/flux-capacitor';
 import type { ConscientiousnessState } from '@/lib/conscientiousness-core';
+import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
 
-type Octagon = {
+// This type will combine the static data with dynamic state
+type DrawableNode = HypergraphNode & {
+  // x, y are the canvas coordinates
   x: number;
   y: number;
   radius: number;
@@ -13,6 +16,7 @@ type Octagon = {
   highlightColor: string;
   baseColor: string;
 };
+
 
 type Pulse = {
   id: number;
@@ -34,7 +38,6 @@ interface OctagonNexusProps {
   coreState: ConscientiousnessState;
 }
 
-const NUM_OCTAGONS = 8;
 const PULSE_SPEED = 0.5;
 const PULSE_FADE_SPEED = 0.01;
 const THREAD_FLOW_SPEED = 0.5;
@@ -42,7 +45,7 @@ const THREAD_FLOW_SPEED = 0.5;
 export default function OctagonNexus({ animationTrigger, fluxState, coreState }: OctagonNexusProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [octagons, setOctagons] = useState<Octagon[]>([]);
+  const [nodes, setNodes] = useState<DrawableNode[]>([]);
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const animationFrameId = useRef<number>();
 
@@ -52,7 +55,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     dissonance: 'hsl(var(--chart-1))', // Red/Orange
   };
 
-  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: Octagon, currentFluxState: FluxState) => {
+  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: DrawableNode, currentFluxState: FluxState) => {
     const { x, y, radius: baseRadius, highlighted, highlightColor, baseColor } = octagon;
     const { flux_level } = currentFluxState;
     
@@ -108,7 +111,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     ctx.globalAlpha = 1.0;
   }, []);
 
-  const initCanvas = useCallback(() => {
+  const initGraph = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
@@ -116,25 +119,30 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     const size = Math.min(container.clientWidth, container.clientHeight, 600);
     canvas.width = size;
     canvas.height = size;
+    
+    const octagonRadius = size * 0.08;
 
-    const centerX = size / 2;
-    const centerY = size / 2;
-    const mainRadius = size * 0.35;
-    const octagonRadius = size * 0.1;
+    // Bounding box of the source data
+    const dataWidth = 700;
+    const dataHeight = 600;
 
-    const newOctagons: Octagon[] = [];
-    for (let i = 0; i < NUM_OCTAGONS; i++) {
-      const angle = (Math.PI * 2 / NUM_OCTAGONS) * i;
-      newOctagons.push({
-        x: centerX + mainRadius * Math.cos(angle),
-        y: centerY + mainRadius * Math.sin(angle),
+    // Scaling factors
+    const scaleX = (size - octagonRadius * 2) / dataWidth;
+    const scaleY = (size - octagonRadius * 2) / dataHeight;
+    const paddingX = octagonRadius;
+    const paddingY = octagonRadius;
+
+
+    const newNodes: DrawableNode[] = hypergraphNodes.map(node => ({
+        ...node,
+        x: node.position.x * scaleX + paddingX,
+        y: node.position.y * scaleY + paddingY,
         radius: octagonRadius,
         highlighted: false,
         highlightColor: `hsl(var(--accent))`,
-        baseColor: alignmentColors.neutral,
-      });
-    }
-    setOctagons(newOctagons);
+        baseColor: alignmentColors[node.ethical_alignment] || alignmentColors.neutral,
+    }));
+    setNodes(newNodes);
   }, []);
 
   const animate = useCallback(() => {
@@ -152,7 +160,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     const animationSpeedMultiplier = isBeaconActive ? 0.2 : 1;
 
     // --- Draw Boundary ---
-    const boundaryRadius = (ctx.canvas.width / 2) * 0.9;
+    const boundaryRadius = (ctx.canvas.width / 2) * 0.95;
     ctx.save();
     ctx.beginPath();
     ctx.strokeStyle = `hsla(180, 100%, 50%, ${reality_coherence})`;
@@ -167,23 +175,26 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     ctx.restore();
 
     // --- Draw Threads ---
-    if (octagons.length > 1) {
+    if (nodes.length > 1) {
       ctx.save();
       ctx.strokeStyle = `hsla(var(--primary), 0.3)`;
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 15]);
       
-      // Flow along temporal streams
       const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * processing_multiplier * (temporal_phase + 1) * animationSpeedMultiplier;
       ctx.lineDashOffset = lineDashOffset;
 
       ctx.beginPath();
-      for (let i = 0; i < octagons.length; i++) {
-        const from = octagons[i];
-        const to = octagons[(i + 1) % octagons.length];
-        ctx.moveTo(from.x, from.y);
-        ctx.lineTo(to.x, to.y);
-      }
+      const nodeMap = new Map(nodes.map(n => [n.id, n]));
+      nodes.forEach(node => {
+        if (node.parent_id) {
+          const parent = nodeMap.get(node.parent_id);
+          if (parent) {
+            ctx.moveTo(parent.x, parent.y);
+            ctx.lineTo(node.x, node.y);
+          }
+        }
+      });
       ctx.stroke();
       ctx.restore();
     }
@@ -203,29 +214,29 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     });
 
     // --- Draw Octagons (Knots) ---
-    octagons.forEach(octagon => drawOctagon(ctx, octagon, fluxState));
+    nodes.forEach(octagon => drawOctagon(ctx, octagon, fluxState));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [octagons, drawOctagon, drawPulse, fluxState, coreState]);
+  }, [nodes, drawOctagon, drawPulse, fluxState, coreState]);
 
   useEffect(() => {
-    initCanvas();
-    window.addEventListener('resize', initCanvas);
+    initGraph();
+    window.addEventListener('resize', initGraph);
     
     animationFrameId.current = requestAnimationFrame(animate);
 
     return () => {
-      window.removeEventListener('resize', initCanvas);
+      window.removeEventListener('resize', initGraph);
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [initCanvas, animate]);
+  }, [initGraph, animate]);
 
   useEffect(() => {
-    setOctagons(octs => 
-        octs.map(o => ({
-            ...o,
+    setNodes(ns => 
+        ns.map(n => ({
+            ...n,
             baseColor: alignmentColors[coreState.ethicalAlignment],
         }))
     );
@@ -233,7 +244,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
 
 
   useEffect(() => {
-    if (!animationTrigger || octagons.length === 0) return;
+    if (!animationTrigger || nodes.length === 0) return;
 
     const { hashArray } = animationTrigger;
     let i = 0;
@@ -242,37 +253,36 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
       if (i >= hashArray.length) {
         // End of sequence, reset highlights
         setTimeout(() => {
-           setOctagons(octs => octs.map(o => ({...o, highlighted: false})));
+           setNodes(ns => ns.map(n => ({...n, highlighted: false})));
         }, 500);
         return;
       }
       
       const byte = hashArray[i];
-      const octIndex = byte % NUM_OCTAGONS;
+      const nodeIndex = byte % nodes.length;
       
       const r = hashArray[i % hashArray.length];
       const g = hashArray[(i + 1) % hashArray.length];
       const bColor = hashArray[(i + 2) % hashArray.length];
       const pulseColor = `rgb(${r},${g},${bColor})`;
       
-      // React to flux events and node interactions
-      setOctagons(currentOctagons => 
-        currentOctagons.map((oct, index) => ({
-          ...oct,
-          highlighted: index === octIndex,
+      setNodes(currentNodes => 
+        currentNodes.map((node, index) => ({
+          ...node,
+          highlighted: index === nodeIndex,
           highlightColor: pulseColor,
         }))
       );
       
-      const targetOctagon = octagons[octIndex];
-      if (targetOctagon) {
+      const targetNode = nodes[nodeIndex];
+      if (targetNode) {
         setPulses(prev => [
             ...prev,
             {
                 id: Date.now() + i,
-                x: targetOctagon.x,
-                y: targetOctagon.y,
-                radius: targetOctagon.radius * 0.5,
+                x: targetNode.x,
+                y: targetNode.y,
+                radius: targetNode.radius * 0.5,
                 opacity: 1,
                 color: pulseColor,
             }
@@ -284,7 +294,7 @@ export default function OctagonNexus({ animationTrigger, fluxState, coreState }:
     };
 
     processByte();
-  }, [animationTrigger, octagons]);
+  }, [animationTrigger, nodes]);
 
   return (
     <Card className="aspect-square w-full max-w-[600px] mx-auto bg-card/50 border-primary/20 shadow-lg shadow-primary/10">
