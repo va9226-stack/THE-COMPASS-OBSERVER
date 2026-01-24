@@ -16,34 +16,25 @@ export type ConscienceEvent = {
 const alignments: HypergraphNode['ethical_alignment'][] = ['neutral', 'harmony', 'dissonance'];
 
 /**
- * Apply flux events to a node's metrics. This function modifies the node in place.
+ * Applies a single, discrete flux event from user controls. This function modifies the node in place.
  */
 export function applyFluxEvent(node: HypergraphNode, event: FluxEvent): void {
-  // Reset transient visual effects before applying new ones
-  node.visual.glow = false;
-
   switch (event.type) {
     case 'engage_flux':
       node.flux_level += 0.1 * node.processing_multiplier;
-      node.visual.glow = true;
       break;
     case 'temporal_shift':
       const direction = event.direction ?? 'forward';
       node.temporal_phase += direction === 'forward' ? 0.1 : -0.1;
-      // Scale is now driven by temporal phase
-      node.visual.scale = 1 + Math.abs(node.temporal_phase) * 0.5;
       break;
     case 'reality_flux_burst':
       const intensity = event.intensity ?? 1.0;
       node.processing_multiplier *= intensity;
       node.flux_level *= intensity;
-      node.visual.glow = true;
       break;
     case 'flux_overload':
       node.flux_level = 2.42;
       node.processing_multiplier *= 3.0;
-      node.visual.glow = true;
-      node.visual.scale = 1.5;
       break;
     case 'dimensional_anchor_toggle':
       node.dimensional_anchor = !node.dimensional_anchor;
@@ -52,17 +43,15 @@ export function applyFluxEvent(node: HypergraphNode, event: FluxEvent): void {
 }
 
 /**
- * Apply Conscientiousness Core events to a node's metrics. This function modifies the node in place.
+ * Applies a single, discrete Conscientiousness Core event. This function modifies the node in place.
  */
 export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEvent): void {
   switch (event.type) {
     case 'engage_beacon':
-      node.flux_level = Math.min(node.flux_level, 1.21);
+      node.flux_level = 1.21;
       node.temporal_phase = 0.0;
       node.ethical_alignment = 'harmony';
       node.processing_multiplier = 1.0;
-      node.visual.glow = false;
-      node.visual.scale = 1.0;
       break;
     case 'reinforce_values':
         const currentIndex = alignments.indexOf(node.ethical_alignment);
@@ -73,11 +62,51 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
       if (event.engaged) {
         node.temporal_phase *= 0.5;
         node.processing_multiplier = Math.min(node.processing_multiplier, 1.2);
-        node.visual.scale = 1 + Math.abs(node.temporal_phase) * 0.5; // Recalculate scale
       }
       break;
   }
 }
+
+/**
+ * Applies continuous, probabilistic mutations to a node's state over time.
+ * Also updates the visual properties based on the new state.
+ */
+export function mutateNode(node: HypergraphNode, fluxFactor = 1, ethicsFactor = 1) {
+  // Probabilistic mutation of temporal_phase
+  const temporalDelta = (Math.random() - 0.5) * 0.05 * fluxFactor;
+  node.temporal_phase += temporalDelta;
+
+  // Mutation of processing_multiplier
+  if (Math.random() < 0.1) {
+    node.processing_multiplier *= 1 + (Math.random() - 0.5) * 0.05 * fluxFactor;
+  }
+
+  // Flux level mutation
+  if (Math.random() < 0.2) {
+    node.flux_level += (Math.random() - 0.5) * 0.02 * fluxFactor;
+  }
+
+  // Ethical influence pulls mutation toward stability
+  if (node.ethical_alignment === 'harmony') {
+    node.temporal_phase *= 0.98 * ethicsFactor;
+    node.flux_level = Math.max(1.1, node.flux_level * 0.99);
+  }
+  
+  if (node.ethical_alignment === 'dissonance') {
+      node.temporal_phase *= 1.02;
+      node.flux_level *= 1.01;
+  }
+
+  // Clamp values to prevent runaway simulation
+  node.flux_level = Math.max(0.5, Math.min(node.flux_level, 3.0));
+  node.temporal_phase = Math.max(-2.0, Math.min(node.temporal_phase, 2.0));
+  node.processing_multiplier = Math.max(0.5, Math.min(node.processing_multiplier, 4.0));
+
+  // Visual update
+  node.visual.scale = 1 + Math.abs(node.temporal_phase) * 0.2;
+  node.visual.glow = node.flux_level > 1.35;
+}
+
 
 type NodeOutput = {
     effective_flux: number;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,7 +13,7 @@ import FluxControls from './flux-controls';
 import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
-import { applyFluxEvent, applyConscienceEvent, type FluxEvent, type ConscienceEvent } from '@/lib/math-core';
+import { applyFluxEvent, applyConscienceEvent, mutateNode, type FluxEvent, type ConscienceEvent } from '@/lib/math-core';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -41,6 +41,7 @@ export default function OctagonAlchemist() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
   const [nodes, setNodes] = useState<HypergraphNode[]>(hypergraphNodes);
+  const lastUpdateTime = useRef(Date.now());
 
   const addLog = (type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
@@ -76,6 +77,29 @@ export default function OctagonAlchemist() {
     dimensionalAnchorToggle,
   } = useFluxCapacitor(addLog.bind(null, 'system'), resistanceEngaged);
 
+  // Continuous mutation loop
+  useEffect(() => {
+    let animationFrameId: number;
+    const runSimulation = () => {
+        const now = Date.now();
+        const deltaTime = (now - lastUpdateTime.current) / 1000; // time in seconds
+        lastUpdateTime.current = now;
+
+        setNodes(currentNodes =>
+            currentNodes.map(node => {
+                const fluxFactor = 1.0;
+                const ethicsFactor = resistanceEngaged ? 1.5 : 1.0; // Resistance increases ethical stability
+                const mutatedNode = { ...node };
+                mutateNode(mutatedNode, fluxFactor, ethicsFactor);
+                return mutatedNode;
+            })
+        );
+        animationFrameId = requestAnimationFrame(runSimulation);
+    };
+    animationFrameId = requestAnimationFrame(runSimulation);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [resistanceEngaged]);
+
 
   const handleEngageBeacon = () => {
     const event = engageBeacon();
@@ -90,7 +114,6 @@ export default function OctagonAlchemist() {
   const handleToggleResistance = () => {
       const event = toggleEthicalDriftResistance();
       if(event.engaged) {
-        // Immediately apply the dampening effect when resistance is turned on
         applyEventToNodes(event);
       }
   };
@@ -140,15 +163,20 @@ export default function OctagonAlchemist() {
 
   // Derive metrics for the control panels from the first node as a representation of the system's state.
   const displayMetrics = useMemo(() => {
+    if (nodes.length === 0) return {} as any; // Should not happen
     const firstNode = nodes[0];
+    const avgFlux = nodes.reduce((acc, n) => acc + n.flux_level, 0) / nodes.length;
+    const avgProcessing = nodes.reduce((acc, n) => acc + n.processing_multiplier, 0) / nodes.length;
+    const avgCoherence = nodes.every(n => n.dimensional_anchor) ? 1.0 : 0.8;
+
     return {
-        flux_level: nodes.reduce((acc, n) => acc + n.flux_level, 0) / nodes.length,
-        temporal_phase: firstNode.temporal_phase,
-        reality_coherence: 0.88, // This is now a constant in the new model, can be reintroduced if needed
-        processing_multiplier: firstNode.processing_multiplier,
+        flux_level: avgFlux,
+        temporal_phase: firstNode.temporal_phase, // Use first node as a sample
+        reality_coherence: avgCoherence,
+        processing_multiplier: avgProcessing,
         dimensional_anchor: firstNode.dimensional_anchor,
         ethicalAlignment: firstNode.ethical_alignment,
-        isBeaconActive: firstNode.ethical_alignment === 'harmony' && firstNode.flux_level <= 1.21,
+        isBeaconActive: nodes.some(n => n.ethical_alignment === 'harmony'),
         resistanceEngaged: resistanceEngaged,
     };
   }, [nodes, resistanceEngaged]);
