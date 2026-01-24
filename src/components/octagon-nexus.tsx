@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
+import type { FluxState } from '@/lib/flux-capacitor';
 
 type Octagon = {
   x: number;
@@ -27,21 +28,28 @@ export type AnimationTrigger = {
 
 interface OctagonNexusProps {
   animationTrigger: AnimationTrigger | null;
+  fluxState: FluxState;
 }
 
 const NUM_OCTAGONS = 8;
 const PULSE_SPEED = 0.5;
 const PULSE_FADE_SPEED = 0.01;
+const THREAD_FLOW_SPEED = 0.5;
 
-export default function OctagonNexus({ animationTrigger }: OctagonNexusProps) {
+export default function OctagonNexus({ animationTrigger, fluxState }: OctagonNexusProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [octagons, setOctagons] = useState<Octagon[]>([]);
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const animationFrameId = useRef<number>();
 
-  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: Octagon) => {
-    const { x, y, radius, highlighted, highlightColor } = octagon;
+  const drawOctagon = useCallback((ctx: CanvasRenderingContext2D, octagon: Octagon, currentFluxState: FluxState) => {
+    const { x, y, highlighted, highlightColor } = octagon;
+    const { flux_level } = currentFluxState;
+    
+    // HYPERGRAPH physics: density/Information_Mass -> highlighted knots are larger
+    const radius = highlighted ? octagon.radius * 1.15 : octagon.radius;
+
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
       const angle = (Math.PI / 4) * i - Math.PI / 8;
@@ -51,7 +59,8 @@ export default function OctagonNexus({ animationTrigger }: OctagonNexusProps) {
 
     if (highlighted) {
       ctx.strokeStyle = highlightColor;
-      ctx.lineWidth = 3;
+      // HYPERGRAPH physics: gravity/Significance_Pull -> thicker lines based on flux level
+      ctx.lineWidth = Math.max(2, 1 + (flux_level - 1.21) * 2.5);
       ctx.fillStyle = `${highlightColor}33`; // Faint fill
       ctx.fill();
     } else {
@@ -103,22 +112,69 @@ export default function OctagonNexus({ animationTrigger }: OctagonNexusProps) {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
 
+    const { reality_coherence, dimensional_anchor, processing_multiplier, temporal_phase } = fluxState;
+
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-    octagons.forEach(octagon => drawOctagon(ctx, octagon));
+    const centerX = ctx.canvas.width / 2;
+    const centerY = ctx.canvas.height / 2;
+    
+    // --- Draw Boundary ---
+    const boundaryRadius = (ctx.canvas.width / 2) * 0.9;
+    ctx.save();
+    ctx.beginPath();
+    ctx.strokeStyle = `hsla(180, 100%, 50%, ${reality_coherence})`;
+    ctx.lineWidth = dimensional_anchor ? 2 : 1;
+    let currentBoundaryRadius = boundaryRadius;
+    if (!dimensional_anchor) { // Expand or ripple under dimensional drift
+        const ripple = Math.sin(Date.now() / 300) * 5 * processing_multiplier;
+        currentBoundaryRadius += ripple;
+    }
+    ctx.arc(centerX, centerY, currentBoundaryRadius, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+
+    // --- Draw Threads ---
+    if (octagons.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = `hsla(var(--primary), 0.3)`;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 15]);
+      
+      // Flow along temporal streams
+      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * processing_multiplier * (temporal_phase + 1);
+      ctx.lineDashOffset = lineDashOffset;
+
+      ctx.beginPath();
+      for (let i = 0; i < octagons.length; i++) {
+        const from = octagons[i];
+        const to = octagons[(i + 1) % octagons.length];
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    
+    // --- Draw Pulses ---
+    const currentPulseSpeed = PULSE_SPEED * processing_multiplier;
+    const currentPulseFadeSpeed = PULSE_FADE_SPEED * processing_multiplier;
 
     setPulses(prevPulses => {
       const updatedPulses = prevPulses.map(p => ({
         ...p,
-        radius: p.radius + PULSE_SPEED,
-        opacity: p.opacity - PULSE_FADE_SPEED,
+        radius: p.radius + currentPulseSpeed,
+        opacity: p.opacity - currentPulseFadeSpeed,
       })).filter(p => p.opacity > 0);
       updatedPulses.forEach(pulse => drawPulse(ctx, pulse));
       return updatedPulses;
     });
 
+    // --- Draw Octagons (Knots) ---
+    octagons.forEach(octagon => drawOctagon(ctx, octagon, fluxState));
+
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [octagons, drawOctagon, drawPulse]);
+  }, [octagons, drawOctagon, drawPulse, fluxState]);
 
   useEffect(() => {
     initCanvas();
@@ -158,6 +214,7 @@ export default function OctagonNexus({ animationTrigger }: OctagonNexusProps) {
       const bColor = hashArray[(i + 2) % hashArray.length];
       const pulseColor = `rgb(${r},${g},${bColor})`;
       
+      // React to flux events and node interactions
       setOctagons(currentOctagons => 
         currentOctagons.map((oct, index) => ({
           ...oct,

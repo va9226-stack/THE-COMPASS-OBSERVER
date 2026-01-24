@@ -137,7 +137,7 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <OctagonNexus animationTrigger={animationTrigger} />
+            <OctagonNexus animationTrigger={animationTrigger} fluxState={fluxState} />
             <FluxControls 
               fluxState={fluxState}
               actions={{
