@@ -2,67 +2,78 @@ export type HypergraphNode = {
     id: string;
     title: string;
     node_type: "start" | "decision" | "observation" | "ending";
-    flux_level: number;
-    temporal_phase: number;
-    processing_multiplier: number;
-    dimensional_anchor: boolean;
-    ethical_alignment: "neutral" | "harmony" | "dissonance";
     parent_id: string | null;
     position: { x: number; y: number };
-    visual: { color: string; glow: boolean; scale: number };
+    metrics: {
+        flux_level: number;
+        temporal_phase: number;
+        processing_multiplier: number;
+        dimensional_anchor: boolean;
+        ethical_alignment: "neutral" | "harmony" | "dissonance";
+    };
+    visual: { color: string; glow: boolean; scale: number, opacity?: number };
+    futureStates?: any[];
 };
 
 export const hypergraphNodes: HypergraphNode[] = [
     {
       "id": "node_01",
-      "title": "Start Node",
+      "title": "Crater 1",
       "node_type": "start",
-      "flux_level": 1.21,
-      "temporal_phase": 0.0,
-      "processing_multiplier": 1.0,
-      "dimensional_anchor": true,
-      "ethical_alignment": "neutral",
       "parent_id": null,
       "position": { "x": 100, "y": 300 },
-      "visual": { "color": "green", "glow": false, "scale": 1 }
+      "metrics": {
+        "flux_level": 1.21,
+        "temporal_phase": 0.0,
+        "processing_multiplier": 1.0,
+        "dimensional_anchor": true,
+        "ethical_alignment": "neutral"
+      },
+      "visual": { "color": "green", "scale": 1, "glow": false }
     },
     {
       "id": "node_02",
-      "title": "Decision Point A",
+      "title": "Crater 2",
       "node_type": "decision",
-      "flux_level": 1.21,
-      "temporal_phase": 0.0,
-      "processing_multiplier": 1.0,
-      "dimensional_anchor": true,
-      "ethical_alignment": "neutral",
       "parent_id": "node_01",
       "position": { "x": 350, "y": 150 },
-      "visual": { "color": "purple", "glow": false, "scale": 1 }
+      "metrics": {
+        "flux_level": 1.21,
+        "temporal_phase": 0.0,
+        "processing_multiplier": 1.0,
+        "dimensional_anchor": true,
+        "ethical_alignment": "neutral"
+      },
+      "visual": { "color": "purple", "scale": 1, "glow": false }
     },
     {
       "id": "node_03",
-      "title": "Observation Node",
+      "title": "Crater 3",
       "node_type": "observation",
-      "flux_level": 1.21,
-      "temporal_phase": 0.0,
-      "processing_multiplier": 1.0,
-      "dimensional_anchor": true,
-      "ethical_alignment": "neutral",
       "parent_id": "node_01",
       "position": { "x": 350, "y": 450 },
-      "visual": { "color": "blue", "glow": false, "scale": 1 }
+       "metrics": {
+        "flux_level": 1.21,
+        "temporal_phase": 0.0,
+        "processing_multiplier": 1.0,
+        "dimensional_anchor": true,
+        "ethical_alignment": "neutral"
+      },
+      "visual": { "color": "blue", "scale": 1, "glow": false }
     },
     {
       "id": "node_04",
-      "title": "Ending Node",
+      "title": "Crater 4",
       "node_type": "ending",
-      "flux_level": 1.21,
-      "temporal_phase": 0.0,
-      "processing_multiplier": 1.0,
-      "dimensional_anchor": true,
-      "ethical_alignment": "neutral",
       "parent_id": "node_02",
       "position": { "x": 600, "y": 150 },
-      "visual": { "color": "orange", "glow": false, "scale": 1 }
+       "metrics": {
+        "flux_level": 1.21,
+        "temporal_phase": 0.0,
+        "processing_multiplier": 1.0,
+        "dimensional_anchor": true,
+        "ethical_alignment": "neutral"
+      },
+      "visual": { "color": "orange", "scale": 1, "glow": false }
     }
 ];

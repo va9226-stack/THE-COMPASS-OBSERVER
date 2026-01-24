@@ -40,7 +40,7 @@ export default function OctagonAlchemist() {
   ]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
-  const [nodes, setNodes] = useState<HypergraphNode[]>(hypergraphNodes);
+  const [nodes, setNodes] = useState<HypergraphNode[]>(() => JSON.parse(JSON.stringify(hypergraphNodes)));
   const lastUpdateTime = useRef(Date.now());
 
   const addLog = (type: LogEntry['type'], content: string) => {
@@ -161,22 +161,32 @@ export default function OctagonAlchemist() {
     }
   };
 
-  // Derive metrics for the control panels from the first node as a representation of the system's state.
+  // Derive metrics for the control panels from the system's state.
   const displayMetrics = useMemo(() => {
-    if (nodes.length === 0) return {} as any; // Should not happen
+    if (nodes.length === 0) return {
+        flux_level: 0,
+        temporal_phase: 0,
+        reality_coherence: 0,
+        processing_multiplier: 0,
+        dimensional_anchor: false,
+        ethicalAlignment: 'neutral',
+        isBeaconActive: false,
+        resistanceEngaged: false,
+    };
+    
+    const avgFlux = nodes.reduce((acc, n) => acc + n.metrics.flux_level, 0) / nodes.length;
+    const avgProcessing = nodes.reduce((acc, n) => acc + n.metrics.processing_multiplier, 0) / nodes.length;
+    const avgCoherence = nodes.every(n => n.metrics.dimensional_anchor) ? 1.0 : 0.8;
     const firstNode = nodes[0];
-    const avgFlux = nodes.reduce((acc, n) => acc + n.flux_level, 0) / nodes.length;
-    const avgProcessing = nodes.reduce((acc, n) => acc + n.processing_multiplier, 0) / nodes.length;
-    const avgCoherence = nodes.every(n => n.dimensional_anchor) ? 1.0 : 0.8;
 
     return {
         flux_level: avgFlux,
-        temporal_phase: firstNode.temporal_phase, // Use first node as a sample
+        temporal_phase: firstNode.metrics.temporal_phase,
         reality_coherence: avgCoherence,
         processing_multiplier: avgProcessing,
-        dimensional_anchor: firstNode.dimensional_anchor,
-        ethicalAlignment: firstNode.ethical_alignment,
-        isBeaconActive: nodes.some(n => n.ethical_alignment === 'harmony'),
+        dimensional_anchor: firstNode.metrics.dimensional_anchor,
+        ethicalAlignment: firstNode.metrics.ethical_alignment,
+        isBeaconActive: nodes.some(n => n.metrics.ethical_alignment === 'harmony'),
         resistanceEngaged: resistanceEngaged,
     };
   }, [nodes, resistanceEngaged]);
