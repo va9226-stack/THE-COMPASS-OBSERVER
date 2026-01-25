@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type { FluxEvent } from './math-core';
 
 export type FluxEventListener = (event: string) => void;
@@ -47,13 +47,6 @@ export function useFluxCapacitor(listener: FluxEventListener, resistanceEngaged:
         return { type: 'reality_flux_burst', intensity: burst_intensity };
     }, [broadcastFluxEvent, resistanceEngaged]);
 
-    const stabilizeFlux = useCallback((): ConscienceEvent => {
-        const stable_msg = "⚖️ FLUX STABILIZED: All temporal parameters normalized via Conscientiousness Core.";
-        broadcastFluxEvent(stable_msg);
-        // This is now conceptually a Conscience event.
-        return { type: 'engage_beacon' };
-    }, [broadcastFluxEvent]);
-
     const fluxOverload = useCallback((): FluxEvent => {
         if (resistanceEngaged) {
             broadcastFluxEvent("🛡️ Flux overload prevented by stabilizing field.");
@@ -75,7 +68,6 @@ export function useFluxCapacitor(listener: FluxEventListener, resistanceEngaged:
         engageFluxCapacitor,
         temporalShift,
         realityFluxBurst,
-        stabilizeFlux,
         fluxOverload,
         dimensionalAnchorToggle,
     };

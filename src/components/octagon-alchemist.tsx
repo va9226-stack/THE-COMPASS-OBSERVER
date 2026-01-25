@@ -101,7 +101,6 @@ export default function OctagonAlchemist() {
     engageFluxCapacitor,
     temporalShift,
     realityFluxBurst,
-    stabilizeFlux,
     fluxOverload,
     dimensionalAnchorToggle,
   } = useFluxCapacitor(addLog.bind(null, 'system'), resistanceEngaged);
@@ -149,7 +148,8 @@ export default function OctagonAlchemist() {
   };
 
   const handleStabilizeFlux = () => {
-      const event = stabilizeFlux();
+      addLog('system', "⚖️ FLUX STABILIZED: All temporal parameters normalized via Conscientiousness Core.");
+      const event: ConscienceEvent = { type: 'engage_beacon' };
       applyEventToNodes(event);
   };
 
