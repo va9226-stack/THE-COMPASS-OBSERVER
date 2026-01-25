@@ -115,6 +115,46 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     }
     
     ctx.stroke();
+
+    // Draw Firebase Logo for the capital district node
+    if (node.node_type === 'capital_district' && node.visual.logo) {
+      ctx.save();
+      ctx.translate(canvas_x, canvas_y);
+      const logoScale = radius * 0.02; 
+      ctx.scale(logoScale, logoScale);
+      
+      // Draw stylized Firebase logo (3 parts)
+      ctx.beginPath();
+      ctx.moveTo(-16.93, 23.99);
+      ctx.lineTo(4.4, 3.48);
+      ctx.lineTo(4.4, -9.05);
+      ctx.closePath();
+      ctx.fillStyle = "hsl(var(--chart-4) / 0.7)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(27.4, -14.94);
+      ctx.lineTo(4.4, -9.05);
+      ctx.lineTo(4.4, 3.48);
+      ctx.lineTo(16.42, -3.58);
+      ctx.closePath();
+      ctx.fillStyle = "hsl(var(--chart-1) / 0.9)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(27.4, -14.94);
+      ctx.lineTo(16.42, -3.58);
+      ctx.lineTo(4.4, 3.48);
+      ctx.lineTo(4.4, 3.48);
+      ctx.lineTo(4.4, 3.48);
+      ctx.lineTo(4.4, -9.05);
+      ctx.lineTo(27.4, -14.94);
+      ctx.closePath();
+      ctx.fillStyle = "hsl(var(--primary) / 0.8)";
+      ctx.fill();
+
+      ctx.restore();
+    }
     
     ctx.shadowBlur = 0;
   }, [alignmentColors]);
@@ -138,7 +178,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     canvas.width = size;
     canvas.height = size;
     
-    const octagonRadius = size * 0.08;
+    const octagonRadius = size * 0.05;
 
     const minX = Math.min(...propNodes.map(n => n.position.x));
     const maxX = Math.max(...propNodes.map(n => n.position.x));
@@ -173,7 +213,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     nodes.forEach(node => {
         let tempNode = JSON.parse(JSON.stringify(node));
         for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
-            mutateNode(tempNode, 0.5, 0.7); // Use dampened factors for projection
+            mutateNode(tempNode, 0.5, 0.7, 'statues', nodes);
             
             const ghostDrawable: DrawableNode = {
                 ...JSON.parse(JSON.stringify(tempNode)),
@@ -218,9 +258,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.save();
     ctx.beginPath();
     ctx.strokeStyle = `hsla(180, 100%, 50%, ${stability})`;
-    ctx.lineWidth = drawableNodes[0].metrics.dimensional_anchor ? 2 : 1;
+    ctx.lineWidth = drawableNodes.some(n => n.metrics.dimensional_anchor) ? 2 : 1;
     let currentBoundaryRadius = boundaryRadius;
-    if (!drawableNodes[0].metrics.dimensional_anchor) { 
+    if (!drawableNodes.every(n => n.metrics.dimensional_anchor)) { 
         const ripple = Math.sin(Date.now() / 300) * 5 * projected_processing;
         currentBoundaryRadius += ripple;
     }
