@@ -13,7 +13,7 @@ import FluxControls from './flux-controls';
 import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
-import { applyFluxEvent, applyConscienceEvent, mutateNode, type FluxEvent, type ConscienceEvent, type SimulationMode } from '@/lib/math-core';
+import { applyFluxEvent, applyConscienceEvent, mutateNode, projectStateFromSigil, type FluxEvent, type ConscienceEvent, type SimulationMode } from '@/lib/math-core';
 import SimulationControls from './simulation-controls';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
@@ -160,13 +160,34 @@ export default function OctagonAlchemist() {
     setGeniusOutput(null);
     setExplanation(null);
     addLog('system', 'Digesting code essence...');
-    applyEventToNodes(engageFluxCapacitor());
 
     try {
       const encoder = new TextEncoder();
       const codeBytes = encoder.encode(code);
       const hashBuffer = await crypto.subtle.digest('SHA-256', codeBytes);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
+      
+      // Project the deterministic state from the generated sigil (hash)
+      addLog('system', 'Projecting repeatable system state from sigil...');
+      const sigilState = projectStateFromSigil(hashArray);
+      setNodes(currentNodes =>
+        currentNodes.map(node => {
+          const newNode = {
+            ...node,
+            metrics: {
+              ...node.metrics,
+              ...sigilState,
+            },
+          };
+          // Preserve special status of the core node
+          if (node.ring === 0) {
+            newNode.metrics.flux_level = 2.5;
+            newNode.metrics.processing_multiplier = 2.0;
+            newNode.metrics.ethical_alignment = "good";
+          }
+          return newNode;
+        })
+      );
 
       const letters = hashArray.map(b => String.fromCharCode(65 + (b % 26))).join('');
       setGeniusOutput(letters);
@@ -235,7 +256,7 @@ export default function OctagonAlchemist() {
     
     const avgFlux = nodes.reduce((acc, n) => acc + n.metrics.flux_level, 0) / nodes.length;
     const avgProcessing = nodes.reduce((acc, n) => acc + n.metrics.processing_multiplier, 0) / nodes.length;
-    const avgCoherence = nodes.every(n => n.metrics.dimensional_anchor) ? 1.0 : 0.8;
+    const avgCoherence = nodes.reduce((acc, n) => acc + (n.metrics.reality_coherence ?? 0.8), 0) / nodes.length;
     const firstNode = nodes[0];
 
     return {

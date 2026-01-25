@@ -12,6 +12,8 @@ export type HypergraphNode = {
         dimensional_anchor: boolean;
         ethical_alignment: "neutral" | "good" | "harmony";
         projected_processing?: number;
+        reality_coherence?: number;
+        integrity_score?: number;
     };
     visual: { 
         color: string; 
@@ -41,7 +43,9 @@ export const hypergraphNodes: HypergraphNode[] = [
         "temporal_phase": 0.0,
         "processing_multiplier": 2.0,
         "ethical_alignment": "good",
-        "dimensional_anchor": false
+        "dimensional_anchor": false,
+        "reality_coherence": 1.0,
+        "integrity_score": 1.0
       },
       "visual": {
         "color": "gold",
@@ -69,7 +73,9 @@ export const hypergraphNodes: HypergraphNode[] = [
         "temporal_phase": 0.1,
         "processing_multiplier": 1.5,
         "ethical_alignment": "neutral",
-        "dimensional_anchor": false
+        "dimensional_anchor": false,
+        "reality_coherence": 0.8,
+        "integrity_score": 0.9
       },
       "visual": {
         "color": "purple",
@@ -95,7 +101,9 @@ export const hypergraphNodes: HypergraphNode[] = [
         "temporal_phase": -0.1,
         "processing_multiplier": 1.3,
         "ethical_alignment": "neutral",
-        "dimensional_anchor": false
+        "dimensional_anchor": false,
+        "reality_coherence": 0.85,
+        "integrity_score": 0.95
       },
       "visual": {
         "color": "blue",
@@ -121,7 +129,9 @@ export const hypergraphNodes: HypergraphNode[] = [
         "temporal_phase": 0.2,
         "processing_multiplier": 1.1,
         "ethical_alignment": "neutral",
-        "dimensional_anchor": false
+        "dimensional_anchor": false,
+        "reality_coherence": 0.9,
+        "integrity_score": 0.8
       },
       "visual": {
         "color": "red",
@@ -147,7 +157,9 @@ export const hypergraphNodes: HypergraphNode[] = [
           "temporal_phase": -0.3,
           "processing_multiplier": 1.4,
           "ethical_alignment": "neutral",
-          "dimensional_anchor": false
+          "dimensional_anchor": false,
+          "reality_coherence": 0.75,
+          "integrity_score": 0.88
         },
         "visual": {
           "color": "green",
@@ -173,7 +185,9 @@ export const hypergraphNodes: HypergraphNode[] = [
           "temporal_phase": 0.4,
           "processing_multiplier": 1.2,
           "ethical_alignment": "neutral",
-          "dimensional_anchor": false
+          "dimensional_anchor": false,
+          "reality_coherence": 0.92,
+          "integrity_score": 0.7
         },
         "visual": {
           "color": "orange",

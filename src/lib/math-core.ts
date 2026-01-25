@@ -15,6 +15,43 @@ export type ConscienceEvent = {
 
 export type SimulationMode = 'statues' | 'agents';
 
+export type SigilStateVector = {
+  flux_level: number;
+  temporal_phase: number;
+  processing_multiplier: number;
+  reality_coherence: number;
+  ethical_alignment: 'neutral' | 'good' | 'harmony';
+  integrity_score: number;
+};
+
+/**
+ * Decodes a sigil (byte array) into a deterministic system state vector.
+ */
+export function projectStateFromSigil(sigil: number[]): SigilStateVector {
+  const getByte = (index: number) => sigil.length > index ? sigil[index] : 0;
+
+  const flux_level = 1.0 + (getByte(0) / 255) * 2.0;
+  const temporal_phase = ((getByte(1) / 255) * 4) - 2; // Map to [-2, 2]
+  const processing_multiplier = 0.5 + (getByte(2) / 255) * 2.5;
+  const reality_coherence = 0.7 + (getByte(3) / 255) * 0.3;
+
+  const ethical_alignment_val = getByte(4) / 255;
+  const ethical_alignment: HypergraphNode['metrics']['ethical_alignment'] =
+    ethical_alignment_val < 0.33 ? 'neutral' : ethical_alignment_val < 0.66 ? 'good' : 'harmony';
+
+  const integrity_score = getByte(5) / 255;
+
+  return {
+    flux_level,
+    temporal_phase,
+    processing_multiplier,
+    reality_coherence,
+    ethical_alignment,
+    integrity_score,
+  };
+}
+
+
 /**
  * Applies a single, discrete flux event from user controls. This function modifies the node in place.
  */
@@ -122,7 +159,7 @@ export function calculateNodeOutput(node: HypergraphNode): NodeOutput {
     flux_mod *= 0.9; // ethical damping
   }
 
-  const stability = node.metrics.dimensional_anchor ? 1.0 : 0.8;
+  const stability = node.metrics.dimensional_anchor ? 1.0 : (node.metrics.reality_coherence ?? 0.8);
   const projected_processing = node.metrics.processing_multiplier * stability;
 
   return {
