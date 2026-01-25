@@ -5,15 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
-import { Loader2, Maximize, Minimize } from 'lucide-react';
-import { base32Encode, sigilToWorldState, type WorldState } from '@/lib/sigil-engine';
-import SigilWorldVisualization from './sigil-world-visualization';
+import { Loader2 } from 'lucide-react';
+import { base32Encode, sigilToWorldState, type WorldState, base32DecodeRestricted } from '@/lib/sigil-engine';
 import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } from '@/lib/world-engine';
 import type { FluxEvent, ConscienceEvent } from '@/lib/math-core';
 import FluxControls from './flux-controls';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
-import WorldShaper from './world-shaper';
+import OctagonNexus, { type AnimationTrigger } from '@/components/octagon-nexus';
+import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
 
 const defaultCode = `// Welcome to The Compass Observer.
 // Place your code upon the altar to begin the observation.
@@ -36,12 +36,13 @@ export default function CompassObserver() {
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   
   const [world, setWorld] = useState<WorldState | null>(null);
-  const [tick, setTick] = useState(0);
 
   const [resistanceEngaged, setResistanceEngaged] = useState(false);
   const [isBeaconActive, setIsBeaconActive] = useState(false);
   const [lastScan, setLastScan] = useState<string>('');
-  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  const [dynamicNodes, setDynamicNodes] = useState<HypergraphNode[]>(hypergraphNodes);
+  const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
 
 
   useEffect(() => {
@@ -71,14 +72,43 @@ export default function CompassObserver() {
 
     const evolutionInterval = setInterval(() => {
         setWorld(currentWorld => evolveWorldState(currentWorld, resistanceEngaged));
-        setTick(prev => prev + 1);
-        if (tick % 20 === 0) {
+        if (new Date().getSeconds() % 20 === 0) { // Less frequent scan update
             setLastScan(new Date().toISOString());
         }
     }, 150); // Evolve world state at a regular interval
 
     return () => clearInterval(evolutionInterval);
-  }, [world, resistanceEngaged, tick]);
+  }, [world, resistanceEngaged]);
+
+  // Data mapping from WorldState to HypergraphNode[]
+  useEffect(() => {
+    if (!world) {
+        setDynamicNodes(hypergraphNodes);
+        return;
+    }
+
+    const newNodes = hypergraphNodes.map(node => {
+        const newNode = JSON.parse(JSON.stringify(node));
+        const nodeIdHash = newNode.id.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0);
+        
+        newNode.metrics.flux_level = world.flux.fluxLevel * (1 + ((nodeIdHash % 10) - 5) / 20);
+        newNode.metrics.temporal_phase = world.flux.temporalPhase + ((nodeIdHash % 20) - 10) / 50;
+        newNode.metrics.processing_multiplier = world.flux.processingMultiplier;
+        newNode.metrics.reality_coherence = world.flux.realityCoherence;
+        newNode.metrics.dimensional_anchor = world.flux.dimensionalAnchor;
+        
+        const alignmentValue = world.conscience.ethicalAlignment;
+        if (alignmentValue < 0.33) newNode.metrics.ethical_alignment = 'neutral';
+        else if (alignmentValue < 0.66) newNode.metrics.ethical_alignment = 'good';
+        else newNode.metrics.ethical_alignment = 'harmony';
+        newNode.metrics.integrity_score = world.conscience.integrityScore;
+
+        return newNode;
+    });
+
+    setDynamicNodes(newNodes);
+
+  }, [world]);
 
 
   const handlePullGenius = async () => {
@@ -96,6 +126,9 @@ export default function CompassObserver() {
       
       setGeniusOutput(sigil);
       addLog('letters', `Observation Sigil (Seal): ${sigil}`);
+
+      const decodedSigil = Array.from(base32DecodeRestricted(sigil));
+      setAnimationTrigger({ hashArray: decodedSigil, key: Date.now() });
       
       const observation = {
         event: "OBSERVATION",
@@ -133,21 +166,6 @@ export default function CompassObserver() {
       setWorld(w => applyConscienceEventToWorld(w, event));
       addLog('system', `Conscience event triggered: ${event.type}`);
   };
-
-  const handleShapeWorld = useCallback((newVisuals: Partial<WorldState['visuals']>) => {
-    setWorld(w => {
-        if (!w) return null;
-        const shapedWorld = {
-            ...w,
-            visuals: {
-                ...w.visuals,
-                ...newVisuals,
-            }
-        };
-        addLog('system', `SYSTEM FIT: World shaped by Architect's hand. Visual parameters updated.`);
-        return shapedWorld;
-    });
-  }, [addLog]);
 
   const fluxActions = {
       temporalShift: (direction: 'forward' | 'backward') => handleFluxEvent({ type: 'temporal_shift', direction }),
@@ -253,34 +271,17 @@ export default function CompassObserver() {
 
         {/* Center Column */}
         <div className="xl:col-span-2 flex flex-col gap-6">
-           <Card>
-              <CardHeader className="flex flex-row items-start justify-between">
-                <div className="max-w-[calc(100%-4rem)]">
-                  <CardTitle className="font-headline">The Sigil World</CardTitle>
-                  <CardDescription>
-                    This is a living data-sculpture of your code's essence. The sigil—a unique fingerprint of your input—deterministically generates this pocket universe, defining its physical laws, ethical alignment, and visual structure. It is a direct, repeatable, and interactive translation of abstract logic into a dynamic, aesthetic form.
-                  </CardDescription>
-                </div>
-                <Button variant="outline" size="icon" onClick={() => setIsFullScreen(true)} className="flex-shrink-0">
-                    <Maximize className="h-4 w-4" />
-                    <span className="sr-only">Enter Fullscreen</span>
-                </Button>
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">The Nexus</CardTitle>
+                <CardDescription>
+                    A living hypergraph of your code's essence. The structure reacts to your presence, its nodes and edges warping in response to the world's flux and your observation.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="p-0">
-                <SigilWorldVisualization world={world} tick={tick} className="h-[600px]" />
+              <CardContent>
+                <OctagonNexus nodes={dynamicNodes} animationTrigger={animationTrigger} />
               </CardContent>
             </Card>
-            {isFullScreen && (
-              <div className="fixed inset-0 z-50 bg-black/95 p-4 flex items-center justify-center animate-in fade-in-50">
-                  <div className="relative w-full h-full">
-                      <SigilWorldVisualization world={world} tick={tick} className="w-full h-full" />
-                      <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setIsFullScreen(false)}>
-                          <Minimize className="h-6 w-6" />
-                          <span className="sr-only">Exit Fullscreen</span>
-                      </Button>
-                  </div>
-              </div>
-            )}
         </div>
 
         {/* Right Column */}
@@ -300,11 +301,6 @@ export default function CompassObserver() {
                             resistanceEngaged: resistanceEngaged,
                         }}
                         actions={conscienceActions}
-                        disabled={isProcessing}
-                    />
-                    <WorldShaper 
-                        world={world.visuals} 
-                        onShape={handleShapeWorld}
                         disabled={isProcessing}
                     />
                 </>

@@ -24,6 +24,16 @@ type Pulse = {
   color: string;
 };
 
+type Particle = {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  color: string;
+};
+
 export type AnimationTrigger = {
   hashArray: number[];
   key: number;
@@ -44,6 +54,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [pulses, setPulses] = useState<Pulse[]>([]);
+  const [particles, setParticles] = useState<Particle[]>([]);
+  const mousePos = useRef({ x: -1, y: -1 });
   const animationFrameId = useRef<number>();
   const lastGhostUpdateTime = useRef<number>(0);
 
@@ -116,6 +128,16 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       lineWidth = 3;
     }
     
+    // Observer proximity effect
+    if (mousePos.current.x > 0) {
+        const dx = canvas_x - mousePos.current.x;
+        const dy = canvas_y - mousePos.current.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const proximity = Math.max(0, 1 - dist / 150); // Affects nodes within 150px
+        radius *= 1 + proximity * 0.3; // Scale up by 30% when close
+        glowAmount += proximity * 20;
+    }
+
     ctx.shadowBlur = glowAmount;
     ctx.shadowColor = glowColor;
 
@@ -269,6 +291,24 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     
     const dpr = window.devicePixelRatio || 1;
     ctx.clearRect(0, 0, ctx.canvas.width / dpr, ctx.canvas.height / dpr);
+
+    // Update and draw particles
+    const newParticles = particles.map(p => ({
+        ...p,
+        x: p.x + p.vx,
+        y: p.y + p.vy,
+        life: p.life - 1,
+    })).filter(p => p.life > 0);
+    setParticles(newParticles);
+
+    newParticles.forEach(p => {
+        ctx.beginPath();
+        ctx.globalAlpha = p.life / 50; // Fade out
+        ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1.0;
     
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
@@ -284,7 +324,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
             ctx.beginPath();
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
             // Dynamic ripple on edges based on parent's temporal phase
-            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5) * 0.2;
+            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5 + now * 0.001) * 0.2;
             const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * temporalWarp;
             const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * temporalWarp;
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
@@ -312,7 +352,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
+  }, [particles, pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
 
 
   useEffect(() => {
@@ -335,6 +375,33 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      mousePos.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      
+      // Create particle burst
+      const newParticles: Particle[] = [];
+      for (let i = 0; i < 3; i++) {
+          newParticles.push({
+              id: Math.random(),
+              x: mousePos.current.x,
+              y: mousePos.current.y,
+              vx: (Math.random() - 0.5) * 1.5,
+              vy: (Math.random() - 0.5) * 1.5,
+              life: 50, // frames
+              color: `hsla(var(--accent), ${Math.random() * 0.5 + 0.5})`
+          });
+      }
+      setParticles(prev => [...prev.slice(-200), ...newParticles]);
+    };
+    
+    const handleMouseLeave = () => {
+        mousePos.current = { x: -1, y: -1 };
+    };
+
+    container.addEventListener('mousemove', handleMouseMove);
+    container.addEventListener('mouseleave', handleMouseLeave);
+
     handleResize();
 
     animationFrameId.current = requestAnimationFrame(animate);
@@ -344,6 +411,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
+      container.removeEventListener('mousemove', handleMouseMove);
+      container.removeEventListener('mouseleave', handleMouseLeave);
     };
   }, [remapNodes, animate]);
 
@@ -398,6 +467,10 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
     processByte();
   }, [animationTrigger]);
+  
+  useEffect(() => {
+    remapNodes();
+  }, [propNodes, remapNodes]);
 
   return (
     <Card className="aspect-square w-full max-w-[800px] mx-auto bg-card/50 border-primary/20 shadow-lg shadow-primary/10">
