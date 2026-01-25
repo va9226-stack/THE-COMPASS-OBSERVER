@@ -61,6 +61,7 @@ export default function OctagonAlchemist() {
     },
   ]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
   const [nodes, setNodes] = useState<HypergraphNode[]>(() => initializeNodes(JSON.parse(JSON.stringify(hypergraphNodes))));
   const [simulationMode, setSimulationMode] = useState<SimulationMode>('agents');
@@ -153,6 +154,7 @@ export default function OctagonAlchemist() {
   const handlePullGenius = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
+    setGeniusOutput(null);
     addLog('system', 'Digesting code essence...');
     applyEventToNodes(engageFluxCapacitor());
 
@@ -163,6 +165,7 @@ export default function OctagonAlchemist() {
       const hashArray = Array.from(new Uint8Array(hashBuffer));
 
       const letters = hashArray.map(b => String.fromCharCode(65 + (b % 26))).join('');
+      setGeniusOutput(letters);
       addLog('letters', `Genius Letters: ${letters}`);
 
       // Trigger animation in the nexus
@@ -258,6 +261,19 @@ export default function OctagonAlchemist() {
                   'Pull Genius'
                 )}
               </Button>
+               {geniusOutput && !isProcessing && (
+                <Card className="mt-4 bg-background/30 border-primary/30">
+                  <CardHeader>
+                    <CardTitle className="font-headline text-primary">Transmuted Essence</CardTitle>
+                    <CardDescription>The distilled letters from the code's soul.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="font-mono text-center text-xl lg:text-2xl tracking-widest break-all p-4 bg-background/50 rounded-lg border border-primary/20 shadow-inner">
+                      {geniusOutput}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
             </CardContent>
           </Card>
           <NexusLog logs={logs} />
@@ -295,5 +311,3 @@ export default function OctagonAlchemist() {
     </div>
   );
 }
-
-    
