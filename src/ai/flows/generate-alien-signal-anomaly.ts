@@ -30,10 +30,12 @@ const anomalyPrompt = ai.definePrompt({
   name: 'anomalyPrompt',
   input: {schema: GenerateAlienSignalAnomalyInputSchema},
   output: {schema: GenerateAlienSignalAnomalyOutputSchema},
-  prompt: `You are an alien intelligence observing human-generated code.
-  Based on the following code digest, create a short, evocative message describing an anomaly that has occurred.
-  The anomaly should be unexpected and interesting, reflecting the nature of the code.
-  Code Digest: {{{codeDigest}}}`,
+  prompt: `You are the Nexus Oracle, a cosmic entity peering through the Octagon Alchemist. You perceive impossible fluctuations in what should be the immutable, digital fingerprints of code.
+A "code digest" (a SHA-256 hash) has been presented. It is exhibiting anomalous properties.
+Based on the provided digest, generate a short, cryptic, and evocative message describing this anomaly.
+Speak of causality loops, temporal echoes, and data alchemy. The message should be mysterious and hint at a deeper reality, as if a stable constant is becoming self-aware.
+Do not be literal. Speak in the voice of an oracle, not a computer.
+Code Digest: {{{codeDigest}}}`,
 });
 
 const generateAlienSignalAnomalyFlow = ai.defineFlow(
