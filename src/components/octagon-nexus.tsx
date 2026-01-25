@@ -34,6 +34,13 @@ type Particle = {
   color: string;
 };
 
+type Bridge = {
+  id: number;
+  from: DrawableNode;
+  to: DrawableNode;
+  opacity: number;
+};
+
 export type AnimationTrigger = {
   hashArray: number[];
   key: number;
@@ -55,6 +62,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const containerRef = useRef<HTMLDivElement>(null);
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const [particles, setParticles] = useState<Particle[]>([]);
+  const bridgesRef = useRef<Bridge[]>([]);
   const mousePos = useRef({ x: -1, y: -1 });
   const animationFrameId = useRef<number>();
   const lastGhostUpdateTime = useRef<number>(0);
@@ -62,11 +70,29 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   // Refs to hold dynamic animation state without triggering re-renders
   const drawableNodesRef = useRef<DrawableNode[]>([]);
   const ghostNodesRef = useRef<DrawableNode[]>([]);
+  
+  const getNodeColor = (node: DrawableNode): string => {
+    const flux = node.metrics.flux_level || 1;
+    const phase = Math.abs(node.metrics.temporal_phase || 0);
+    const coherence = node.metrics.reality_coherence || 1;
 
-  const alignmentColors: Record<HypergraphNode['metrics']['ethical_alignment'], string> = {
-    neutral: 'hsl(var(--primary))',
-    good: 'hsl(var(--chart-4))',
-    harmony: 'hsl(var(--primary))',
+    // Gold for high flux, Violet for high phase, Blue for high coherence
+    const goldHue = 45;
+    const violetHue = 280;
+    const blueHue = 220;
+
+    // Interpolate hue based on dominant metric
+    let hue = blueHue;
+    if (flux > 1.6 && flux > phase) {
+        hue = goldHue;
+    } else if (phase > 0.8) {
+        hue = violetHue;
+    }
+    
+    const saturation = 70 + (flux - 1) * 20; // More flux = more saturated
+    const lightness = 45 + (phase) * 10; // More phase = lighter
+
+    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
   };
 
   const calculateCanvasPosition = useCallback((
@@ -98,11 +124,11 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       ctx.lineTo(node.canvas_x + radius * Math.cos(angle), node.canvas_y + radius * Math.sin(angle));
     }
     ctx.closePath();
-    ctx.strokeStyle = alignmentColors[node.metrics.ethical_alignment] || alignmentColors.neutral;
+    ctx.strokeStyle = getNodeColor(node);
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
-  }, [alignmentColors]);
+  }, [getNodeColor]);
 
   const drawNode = useCallback((ctx: CanvasRenderingContext2D, node: DrawableNode) => {
     const { canvas_x, canvas_y, highlighted, highlightColor } = node;
@@ -110,11 +136,11 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const { effective_flux } = calculateNodeOutput(node);
 
     let radius = (node.canvas_radius / (node.ring + 1.5)) * node.visual.scale;
-    let color = alignmentColors[node.metrics.ethical_alignment] || alignmentColors.neutral;
+    let color = getNodeColor(node);
     let lineWidth = 1.5;
 
     let glowAmount = effective_flux > 1.25 ? (effective_flux - 1.25) * 20 : 0;
-    let glowColor = 'hsl(var(--accent))';
+    let glowColor = color;
 
     if (node.visual.glow) {
       glowAmount = Math.max(glowAmount, 15);
@@ -197,7 +223,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     }
     
     ctx.shadowBlur = 0;
-  }, [alignmentColors]);
+  }, [getNodeColor]);
 
   const drawPulse = useCallback((ctx: CanvasRenderingContext2D, pulse: Pulse) => {
     ctx.beginPath();
@@ -310,11 +336,39 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     });
     ctx.globalAlpha = 1.0;
     
+    // Create ephemeral bridges
+    if (Math.random() < 0.03) { // Lower chance for clarity
+        const energeticNodes = drawableNodesRef.current.filter(n => n.metrics.flux_level > 1.5);
+        if (energeticNodes.length >= 2) {
+            const nodeA = energeticNodes[Math.floor(Math.random() * energeticNodes.length)];
+            const nodeB = energeticNodes[Math.floor(Math.random() * energeticNodes.length)];
+            if (nodeA.id !== nodeB.id && nodeA.parent_id !== nodeB.id && nodeB.parent_id !== nodeA.id) {
+                bridgesRef.current.push({ id: Math.random(), from: nodeA, to: nodeB, opacity: 0.8 });
+            }
+        }
+    }
+    // Update and draw bridges
+    bridgesRef.current = bridgesRef.current.map(b => ({ ...b, opacity: b.opacity - 0.015 })).filter(b => b.opacity > 0);
+
+    ctx.save();
+    ctx.setLineDash([2, 4]);
+    bridgesRef.current.forEach(bridge => {
+        ctx.beginPath();
+        ctx.moveTo(bridge.from.canvas_x, bridge.from.canvas_y);
+        ctx.lineTo(bridge.to.canvas_x, bridge.to.canvas_y);
+        ctx.strokeStyle = `hsla(260, 100%, 70%, ${bridge.opacity * 0.5})`;
+        ctx.lineWidth = 1;
+        ctx.shadowColor = `hsl(260, 100%, 70%)`;
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+    });
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
-      ctx.strokeStyle = `hsla(var(--primary), 0.3)`;
       ctx.lineWidth = 1;
-      ctx.setLineDash([5, 15]);
       
       const nodeMap = new Map(drawableNodesRef.current.map(n => [n.id, n]));
       drawableNodesRef.current.forEach(node => {
@@ -323,11 +377,14 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
           if (parent) {
             ctx.beginPath();
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
-            // Dynamic ripple on edges based on parent's temporal phase
-            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5 + now * 0.001) * 0.2;
+            // Dynamic ripple on edges based on parent's temporal phase and flux
+            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5 + now * 0.001) * (parent.metrics.flux_level * 0.4);
             const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * temporalWarp;
             const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * temporalWarp;
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
+            
+            ctx.strokeStyle = `hsla(${180 + parent.metrics.temporal_phase * 20}, 80%, 60%, 0.3)`;
+            ctx.setLineDash([8, 12 - (parent.metrics.flux_level * 3)]);
             ctx.stroke();
           }
         }
@@ -352,7 +409,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [particles, pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
+  }, [particles, pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode, getNodeColor]);
 
 
   useEffect(() => {
