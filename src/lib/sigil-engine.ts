@@ -45,6 +45,8 @@ export function base32DecodeRestricted(input: string): Uint8Array {
   return new Uint8Array(output);
 }
 
+export type WorldState = ReturnType<typeof mapSigilToState>;
+
 export function mapSigilToState(bytes: Uint8Array) {
   const b = (i: number) => bytes[i % bytes.length] ?? 0;
 
@@ -53,7 +55,8 @@ export function mapSigilToState(bytes: Uint8Array) {
       fluxLevel: 1.0 + (b(0) / 255) * 2.0,
       temporalPhase: (b(1) / 255) * Math.PI * 2,
       processingMultiplier: 0.5 + (b(2) / 255) * 2.5,
-      realityCoherence: 0.7 + (b(3) / 255) * 0.3
+      realityCoherence: 0.7 + (b(3) / 255) * 0.3,
+      dimensionalAnchor: (b(14) % 2) === 0,
     },
 
     conscience: {

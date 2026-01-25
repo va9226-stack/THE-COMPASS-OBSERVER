@@ -17,9 +17,10 @@ interface ConscientiousnessCoreControlsProps {
     reinforceValues: () => void;
     toggleEthicalDriftResistance: () => void;
   };
+  disabled?: boolean;
 }
 
-export default function ConscientiousnessCoreControls({ coreState, actions }: ConscientiousnessCoreControlsProps) {
+export default function ConscientiousnessCoreControls({ coreState, actions, disabled }: ConscientiousnessCoreControlsProps) {
   return (
     <Card>
       <CardHeader>
@@ -33,13 +34,13 @@ export default function ConscientiousnessCoreControls({ coreState, actions }: Co
             <p>Resistance: <span className="text-accent font-semibold">{coreState.resistanceEngaged ? 'ENGAGED' : 'DISENGAGED'}</span></p>
         </div>
         <div className="grid grid-cols-1 gap-2">
-          <Button variant="outline" onClick={actions.engageBeacon} className="border-accent/50 text-accent hover:bg-accent/10">
+          <Button variant="outline" onClick={actions.engageBeacon} className="border-accent/50 text-accent hover:bg-accent/10" disabled={disabled}>
             <Rss className="mr-2"/> Engage Beacon
           </Button>
-          <Button variant="outline" onClick={actions.reinforceValues} className="border-accent/50 text-accent hover:bg-accent/10">
+          <Button variant="outline" onClick={actions.reinforceValues} className="border-accent/50 text-accent hover:bg-accent/10" disabled={disabled}>
             <Palette className="mr-2"/> Reinforce Values
           </Button>
-          <Button variant="outline" onClick={actions.toggleEthicalDriftResistance} className="border-accent/50 text-accent hover:bg-accent/10">
+          <Button variant="outline" onClick={actions.toggleEthicalDriftResistance} className="border-accent/50 text-accent hover:bg-accent/10" disabled={disabled}>
             <Shield className="mr-2"/> Toggle Resistance
           </Button>
         </div>

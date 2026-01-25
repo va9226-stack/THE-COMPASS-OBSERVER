@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,12 +8,16 @@ import NexusLog, { type LogEntry } from '@/components/nexus-log';
 import { triggerAnomalyGeneration, triggerExplanation } from '@/app/actions';
 import { Loader2, Sparkles } from 'lucide-react';
 import { base32Encode } from '@/lib/sigil-engine';
-import { useSigilWorld } from '@/hooks/use-sigil-world';
 import SigilWorldVisualization from './sigil-world-visualization';
+import type { WorldState } from '@/lib/sigil-engine';
+import { sigilToWorldState } from '@/lib/sigil-engine';
+import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } from '@/lib/world-engine';
+import FluxControls from './flux-controls';
+import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
-// The essence of your logic will be distilled into arcane insights.
+// The essence of your logic will be distilled into an evolving world.
 
 function deepThought(question) {
   const answer = 42;
@@ -28,28 +32,46 @@ function deepThought(question) {
 export default function OctagonAlchemist() {
   const [code, setCode] = useState<string>(defaultCode);
   const [logs, setLogs] = useState<LogEntry[]>([
-    {
-      id: crypto.randomUUID(),
-      type: 'system',
-      content: 'System ready. Awaiting input.',
-    },
+    { id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' },
   ]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-  
-  const world = useSigilWorld(geniusOutput);
 
-  const addLog = (type: LogEntry['type'], content: string) => {
+  const [world, setWorld] = useState<WorldState | null>(null);
+  
+  const [isBeaconActive, setIsBeaconActive] = useState(false);
+  const [resistanceEngaged, setResistanceEngaged] = useState(false);
+  
+  const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
-  };
+  }, []);
+  
+  useEffect(() => {
+    let animationFrameId: number;
+    const loop = () => {
+      setWorld(currentWorld => evolveWorldState(currentWorld, resistanceEngaged));
+      animationFrameId = requestAnimationFrame(loop);
+    };
+
+    if (world) {
+      animationFrameId = requestAnimationFrame(loop);
+    }
+
+    return () => {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+    };
+  }, [world !== null, resistanceEngaged]);
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
     setGeniusOutput(null);
     setExplanation(null);
+    setWorld(null); 
     addLog('system', 'Digesting code essence...');
 
     try {
@@ -62,6 +84,9 @@ export default function OctagonAlchemist() {
       
       setGeniusOutput(sigil);
       addLog('letters', `Genius Sigil: ${sigil}`);
+      setWorld(sigilToWorldState(sigil));
+      addLog('system', `World state initialized from sigil.`);
+
 
       // Check for anomalies
       for (const byte of hashArray) {
@@ -107,6 +132,55 @@ export default function OctagonAlchemist() {
       setIsExplaining(false);
     }
   };
+
+  const fluxActions = useMemo(() => ({
+    temporalShift: (direction: 'forward' | 'backward') => {
+      addLog('system', `FLUX: Temporal shift ${direction}.`);
+      setWorld(w => applyFluxEventToWorld(w, { type: 'temporal_shift', direction }));
+    },
+    realityFluxBurst: () => {
+      addLog('system', `FLUX: Reality flux burst initiated.`);
+      setWorld(w => applyFluxEventToWorld(w, { type: 'reality_flux_burst', intensity: 1.2 }));
+    },
+    fluxOverload: () => {
+      addLog('system', `FLUX: OVERLOAD!`);
+      setWorld(w => applyFluxEventToWorld(w, { type: 'flux_overload' }));
+    },
+    dimensionalAnchorToggle: () => {
+      addLog('system', `FLUX: Dimensional anchor toggled.`);
+      setWorld(w => applyFluxEventToWorld(w, { type: 'dimensional_anchor_toggle' }));
+    }
+  }), [addLog]);
+
+  const conscienceActions = useMemo(() => ({
+    engageBeacon: () => {
+      addLog('system', 'CONSCIENCE: Beacon engaged.');
+      setIsBeaconActive(true);
+      setWorld(w => applyConscienceEventToWorld(w, { type: 'engage_beacon' }));
+    },
+    reinforceValues: () => {
+      addLog('system', 'CONSCIENCE: Values reinforced.');
+      setWorld(w => applyConscienceEventToWorld(w, { type: 'reinforce_values' }));
+    },
+    toggleEthicalDriftResistance: () => {
+      addLog('system', `CONSCIENCE: Resistance toggled.`);
+      setResistanceEngaged(r => !r);
+    }
+  }), [addLog]);
+
+  const conscienceState = useMemo(() => {
+    let alignmentString = "NEUTRAL";
+    if (world) {
+        if (world.conscience.ethicalAlignment > 0.7) alignmentString = "GOOD";
+        if (world.conscience.ethicalAlignment > 0.9) alignmentString = "HARMONY";
+        if (world.conscience.ethicalAlignment < 0.3) alignmentString = "ERRATIC";
+    }
+    return {
+        isBeaconActive,
+        ethicalAlignment: alignmentString,
+        resistanceEngaged,
+    }
+  }, [world, isBeaconActive, resistanceEngaged]);
 
 
   return (
@@ -205,6 +279,12 @@ export default function OctagonAlchemist() {
                 <SigilWorldVisualization world={world} />
               </CardContent>
             </Card>
+            {world && (
+              <>
+                <FluxControls fluxState={world.flux} actions={fluxActions} disabled={isProcessing} />
+                <ConscientiousnessCoreControls coreState={conscienceState} actions={conscienceActions} disabled={isProcessing}/>
+              </>
+            )}
         </div>
       </div>
     </div>
