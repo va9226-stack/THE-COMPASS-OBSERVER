@@ -38,7 +38,7 @@ const PULSE_SPEED = 0.5;
 const PULSE_FADE_SPEED = 0.01;
 const THREAD_FLOW_SPEED = 0.5;
 const GHOST_UPDATE_INTERVAL = 500; // ms
-const MAX_FUTURE_STEPS = 5;
+const MAX_FUTURE_STEPS = 7;
 
 
 export default function OctagonNexus({ animationTrigger, nodes: propNodes }: OctagonNexusProps) {
@@ -59,11 +59,30 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     dissonance: 'hsl(var(--chart-1))', // Red/Orange
   };
 
+  const calculateCanvasPosition = useCallback((
+    node: HypergraphNode,
+    size: number,
+    centerX: number,
+    centerY: number
+  ): { x: number; y: number } => {
+    const ringRadii = [0, size * 0.25, size * 0.4];
+    const ringRadius = ringRadii[node.ring] || size * 0.45;
+    
+    // Floating effect for anti-gravity
+    const floatingOffsetX = node.visual.floating ? Math.sin(Date.now() * 0.0005 + node.id.charCodeAt(0)) * 5 : 0;
+    const floatingOffsetY = node.visual.floating ? Math.cos(Date.now() * 0.0005 + node.id.charCodeAt(0)) * 5 : 0;
+    
+    return {
+      x: centerX + ringRadius * Math.cos(node.angle!) + floatingOffsetX,
+      y: centerY + ringRadius * Math.sin(node.angle!) + floatingOffsetY,
+    };
+  }, []);
+
   const drawGhostNode = useCallback((ctx: CanvasRenderingContext2D, node: DrawableNode) => {
     ctx.save();
-    ctx.globalAlpha = node.visual.opacity || 0.4;
+    ctx.globalAlpha = node.visual.opacity || 0.35;
     ctx.beginPath();
-    const radius = node.canvas_radius * (node.visual.scale || 1);
+    const radius = node.canvas_radius * (node.visual.scale || 1) * 0.7;
      for (let i = 0; i < 8; i++) {
       const angle = (Math.PI / 4) * i - Math.PI / 8;
       ctx.lineTo(node.canvas_x + radius * Math.cos(angle), node.canvas_y + radius * Math.sin(angle));
@@ -119,14 +138,12 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     
     ctx.stroke();
 
-    // Draw Firebase Logo for the capital district node
-    if (node.node_type === 'capital_district' && node.visual.logo) {
+    if (node.node_type === 'capital_district') {
       ctx.save();
       ctx.translate(canvas_x, canvas_y);
       const logoScale = radius * 0.02; 
       ctx.scale(logoScale, logoScale);
       
-      // Draw stylized Firebase logo (3 parts)
       ctx.beginPath();
       ctx.moveTo(-16.93, 23.99);
       ctx.lineTo(4.4, 3.48);
@@ -177,126 +194,111 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const container = containerRef.current;
     if (!canvas || !container || propNodes.length === 0) return;
 
-    const size = Math.min(container.clientWidth, container.clientHeight, 600);
+    const size = Math.min(container.clientWidth, container.clientHeight, 800);
     canvas.width = size;
     canvas.height = size;
     
-    const octagonRadius = size * 0.05;
-
-    const minX = Math.min(...propNodes.map(n => n.position.x));
-    const maxX = Math.max(...propNodes.map(n => n.position.x));
-    const minY = Math.min(...propNodes.map(n => n.position.y));
-    const maxY = Math.max(...propNodes.map(n => n.position.y));
-    const dataWidth = maxX - minX;
-    const dataHeight = maxY - minY;
-
-    const scaleX = dataWidth > 0 ? (size - octagonRadius * 2.5) / dataWidth : 1;
-    const scaleY = dataHeight > 0 ? (size - octagonRadius * 2.5) / dataHeight : 1;
-    const paddingX = octagonRadius * 1.25;
-    const paddingY = octagonRadius * 1.25;
+    const centerX = size / 2;
+    const centerY = size / 2;
+    const baseRadius = size * 0.05;
 
     setDrawableNodes(currentDrawable => {
         const existingNodeMap = new Map(currentDrawable.map(n => [n.id, { highlighted: n.highlighted, highlightColor: n.highlightColor }]));
         return propNodes.map(node => {
             const existingVisuals = existingNodeMap.get(node.id);
+            const { x, y } = calculateCanvasPosition(node, size, centerX, centerY);
             return {
                 ...node,
-                canvas_x: (node.position.x - minX) * scaleX + paddingX,
-                canvas_y: (node.position.y - minY) * scaleY + paddingY,
-                canvas_radius: octagonRadius,
+                canvas_x: x,
+                canvas_y: y,
+                canvas_radius: baseRadius,
                 highlighted: existingVisuals?.highlighted || false,
                 highlightColor: existingVisuals?.highlightColor || `hsl(var(--accent))`,
             }
         });
     });
-  }, [propNodes]);
+  }, [propNodes, calculateCanvasPosition]);
 
   const updateGhostNodes = useCallback((nodes: DrawableNode[]) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const size = canvas.width;
+    const centerX = size / 2;
+    const centerY = size / 2;
+    const baseRadius = size * 0.05;
+
     const allGhosts: DrawableNode[] = [];
     nodes.forEach(node => {
         let tempNode = JSON.parse(JSON.stringify(node));
         for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
-            mutateNode(tempNode, 0.5, 0.7, 'statues', nodes);
+            mutateNode(tempNode, 0.5, 0.7, 'agents', nodes);
+            const { x, y } = calculateCanvasPosition(tempNode, size, centerX, centerY);
             
             const ghostDrawable: DrawableNode = {
                 ...JSON.parse(JSON.stringify(tempNode)),
-                canvas_x: node.canvas_x, // Use original canvas position
-                canvas_y: node.canvas_y,
-                canvas_radius: node.canvas_radius,
+                canvas_x: x, 
+                canvas_y: y,
+                canvas_radius: baseRadius,
                 highlighted: false,
                 highlightColor: '',
                 visual: {
                     ...tempNode.visual,
-                    opacity: 0.4 - (i * (0.4 / MAX_FUTURE_STEPS)),
-                    scale: tempNode.visual.scale * (0.8 - (i * 0.05)),
+                    opacity: 0.35 - (i * (0.35 / MAX_FUTURE_STEPS)),
+                    scale: tempNode.visual.scale * (0.7 - (i * 0.05)),
                 }
             };
             allGhosts.push(ghostDrawable);
         }
     });
     setGhosts(allGhosts);
-  }, []);
+  }, [calculateCanvasPosition]);
 
   const animate = useCallback(() => {
     const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx || drawableNodesRef.current.length === 0) {
+    if (!ctx) {
         animationFrameId.current = requestAnimationFrame(animate);
         return;
     };
     
+    // Manually trigger re-mapping positions for animation
+    initAndMapNodes();
+
     const now = Date.now();
     if (now - lastGhostUpdateTime.current > GHOST_UPDATE_INTERVAL) {
         updateGhostNodes(drawableNodesRef.current);
         lastGhostUpdateTime.current = now;
     }
     
-    const { projected_processing, stability } = calculateNodeOutput(drawableNodesRef.current[0]);
-
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
     const centerX = ctx.canvas.width / 2;
     const centerY = ctx.canvas.height / 2;
     
-    const boundaryRadius = (ctx.canvas.width / 2) * 0.95;
-    ctx.save();
-    ctx.beginPath();
-    ctx.strokeStyle = `hsla(180, 100%, 50%, ${stability})`;
-    ctx.lineWidth = drawableNodesRef.current.some(n => n.metrics.dimensional_anchor) ? 2 : 1;
-    let currentBoundaryRadius = boundaryRadius;
-    if (!drawableNodesRef.current.every(n => n.metrics.dimensional_anchor)) { 
-        const ripple = Math.sin(Date.now() / 300) * 5 * projected_processing;
-        currentBoundaryRadius += ripple;
-    }
-    ctx.arc(centerX, centerY, currentBoundaryRadius, 0, 2 * Math.PI);
-    ctx.stroke();
-    ctx.restore();
-
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
       ctx.strokeStyle = `hsla(var(--primary), 0.3)`;
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 15]);
       
-      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * projected_processing * (drawableNodesRef.current[0].metrics.temporal_phase + 1);
-      ctx.lineDashOffset = lineDashOffset;
-
-      ctx.beginPath();
       const nodeMap = new Map(drawableNodesRef.current.map(n => [n.id, n]));
       drawableNodesRef.current.forEach(node => {
         if (node.parent_id) {
           const parent = nodeMap.get(node.parent_id);
           if (parent) {
+            ctx.beginPath();
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
-            ctx.lineTo(node.canvas_x, node.canvas_y);
+            const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * 0.2 * (1 + node.metrics.temporal_phase);
+            const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * 0.2 * (1 + node.metrics.temporal_phase);
+            ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
+            ctx.stroke();
           }
         }
       });
-      ctx.stroke();
       ctx.restore();
     }
     
-    const currentPulseSpeed = PULSE_SPEED * projected_processing;
-    const currentPulseFadeSpeed = PULSE_FADE_SPEED * projected_processing;
+    const currentPulseSpeed = PULSE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
+    const currentPulseFadeSpeed = PULSE_FADE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
 
     setPulses(prevPulses => {
       const updatedPulses = prevPulses.map(p => ({
@@ -312,7 +314,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [ghosts, drawNode, drawPulse, drawGhostNode, updateGhostNodes]);
+  }, [ghosts, drawNode, drawPulse, drawGhostNode, updateGhostNodes, initAndMapNodes]);
 
   useEffect(() => {
     initAndMapNodes();
@@ -359,7 +361,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         }))
       );
       
-      const targetNode = drawableNodes[nodeIndex];
+      const targetNode = drawableNodesRef.current[nodeIndex];
       if (targetNode) {
         setPulses(prev => [
             ...prev,
@@ -383,10 +385,12 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   }, [animationTrigger]);
 
   return (
-    <Card className="aspect-square w-full max-w-[600px] mx-auto bg-card/50 border-primary/20 shadow-lg shadow-primary/10">
+    <Card className="aspect-square w-full max-w-[800px] mx-auto bg-card/50 border-primary/20 shadow-lg shadow-primary/10">
       <CardContent className="p-2 h-full" ref={containerRef}>
         <canvas ref={canvasRef} className="w-full h-full rounded-md" />
       </CardContent>
     </Card>
   );
 }
+
+    

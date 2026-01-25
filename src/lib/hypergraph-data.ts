@@ -1,119 +1,137 @@
 export type HypergraphNode = {
     id: string;
     title: string;
-    node_type: "start" | "decision" | "observation" | "ending" | "capital_district";
+    node_type: "start" | "decision" | "observation" | "ending" | "capital_district" | "district";
     parent_id: string | null;
-    position: { x: number; y: number };
+    ring: number;
+    angle?: number;
     metrics: {
         flux_level: number;
         temporal_phase: number;
         processing_multiplier: number;
         dimensional_anchor: boolean;
         ethical_alignment: "neutral" | "harmony" | "dissonance";
+        projected_processing?: number;
     };
     visual: { 
         color: string; 
         glow: boolean; 
         scale: number, 
         opacity?: number,
-        logo?: string;
+        rotation_speed?: number,
+        floating?: boolean;
     };
     metadata?: {
         project_id?: string;
         google_account?: string;
+        lexicon_type?: string;
     };
     futureStates?: any[];
 };
 
 export const hypergraphNodes: HypergraphNode[] = [
     {
-        "id": "octagon_alchemist_core",
-        "title": "Octagon Alchemist",
-        "node_type": "capital_district",
-        "parent_id": null,
-        "position": { "x": 100, "y": 300 },
-        "metrics": {
-          "flux_level": 1.5,
-          "temporal_phase": 0.0,
-          "processing_multiplier": 1.2,
-          "dimensional_anchor": true,
-          "ethical_alignment": "harmony"
-        },
-        "visual": {
-          "color": "gold",
-          "scale": 1.8,
-          "glow": true,
-          "opacity": 1,
-          "logo": "firebase_logo.png"
-        },
-        "metadata": {
-          "project_id": "studio-8093722658-d0231",
-          "google_account": "va9226@gmail.com"
-        },
-        "futureStates": []
+      "id": "core_district",
+      "title": "Octagon Alchemist",
+      "node_type": "capital_district",
+      "ring": 0,
+      "parent_id": null,
+      "metrics": {
+        "flux_level": 2.5,
+        "temporal_phase": 0.0,
+        "processing_multiplier": 2.0,
+        "ethical_alignment": "harmony",
+        "dimensional_anchor": false
+      },
+      "visual": {
+        "color": "gold",
+        "scale": 3,
+        "glow": true,
+        "rotation_speed": 0.001,
+        "floating": true
+      },
+      "metadata": {
+        "project_id": "studio-8093722658-d0231",
+        "google_account": "va9226@gmail.com",
+        "lexicon_type": "core_district"
+      },
+      "futureStates": []
     },
     {
       "id": "node_01",
-      "title": "Crater 1",
-      "node_type": "start",
-      "parent_id": "octagon_alchemist_core",
-      "position": { "x": 300, "y": 300 },
+      "title": "Crater A",
+      "node_type": "district",
+      "ring": 1,
+      "parent_id": "core_district",
       "metrics": {
-        "flux_level": 1.21,
-        "temporal_phase": 0.0,
-        "processing_multiplier": 1.0,
-        "dimensional_anchor": true,
-        "ethical_alignment": "neutral"
+        "flux_level": 1.8,
+        "temporal_phase": 0.1,
+        "processing_multiplier": 1.5,
+        "ethical_alignment": "neutral",
+        "dimensional_anchor": false
       },
-      "visual": { "color": "green", "scale": 1, "glow": false },
+      "visual": {
+        "color": "purple",
+        "scale": 1.5,
+        "glow": true,
+        "rotation_speed": 0.002,
+        "floating": true
+      },
+      "metadata": {
+        "lexicon_type": "district"
+      },
       "futureStates": []
     },
     {
       "id": "node_02",
-      "title": "Crater 2",
-      "node_type": "decision",
-      "parent_id": "node_01",
-      "position": { "x": 500, "y": 150 },
+      "title": "Crater B",
+      "node_type": "district",
+      "ring": 1,
+      "parent_id": "core_district",
       "metrics": {
-        "flux_level": 1.21,
-        "temporal_phase": 0.0,
-        "processing_multiplier": 1.0,
-        "dimensional_anchor": true,
-        "ethical_alignment": "neutral"
+        "flux_level": 1.6,
+        "temporal_phase": -0.1,
+        "processing_multiplier": 1.3,
+        "ethical_alignment": "neutral",
+        "dimensional_anchor": false
       },
-      "visual": { "color": "purple", "scale": 1, "glow": false },
+      "visual": {
+        "color": "blue",
+        "scale": 1.3,
+        "glow": true,
+        "rotation_speed": 0.0025,
+        "floating": true
+      },
+      "metadata": {
+        "lexicon_type": "district"
+      },
       "futureStates": []
     },
     {
       "id": "node_03",
-      "title": "Crater 3",
-      "node_type": "observation",
+      "title": "Crater C",
+      "node_type": "district",
+      "ring": 2,
       "parent_id": "node_01",
-      "position": { "x": 500, "y": 450 },
-       "metrics": {
-        "flux_level": 1.21,
-        "temporal_phase": 0.0,
-        "processing_multiplier": 1.0,
-        "dimensional_anchor": true,
-        "ethical_alignment": "neutral"
+      "metrics": {
+        "flux_level": 1.2,
+        "temporal_phase": 0.2,
+        "processing_multiplier": 1.1,
+        "ethical_alignment": "dissonance",
+        "dimensional_anchor": false
       },
-      "visual": { "color": "blue", "scale": 1, "glow": false },
-      "futureStates": []
-    },
-    {
-      "id": "node_04",
-      "title": "Crater 4",
-      "node_type": "ending",
-      "parent_id": "node_02",
-      "position": { "x": 700, "y": 150 },
-       "metrics": {
-        "flux_level": 1.21,
-        "temporal_phase": 0.0,
-        "processing_multiplier": 1.0,
-        "dimensional_anchor": true,
-        "ethical_alignment": "neutral"
+      "visual": {
+        "color": "red",
+        "scale": 1.1,
+        "glow": false,
+        "rotation_speed": 0.005,
+        "floating": true
       },
-      "visual": { "color": "orange", "scale": 1, "glow": false },
+      "metadata": {
+        "lexicon_type": "district"
+      },
       "futureStates": []
     }
 ];
+
+    

@@ -30,6 +30,27 @@ function deepThought(question) {
 }
 `;
 
+const initializeNodes = (nodes: HypergraphNode[]): HypergraphNode[] => {
+    const nodesByRing: { [key: number]: HypergraphNode[] } = {};
+    nodes.forEach(node => {
+        if (!nodesByRing[node.ring]) {
+            nodesByRing[node.ring] = [];
+        }
+        nodesByRing[node.ring].push(node);
+    });
+
+    return nodes.map(node => {
+        const ringNodes = nodesByRing[node.ring];
+        const indexInRing = ringNodes.findIndex(n => n.id === node.id);
+        const angleStep = (2 * Math.PI) / (ringNodes.length || 1);
+        return {
+            ...node,
+            angle: indexInRing * angleStep
+        };
+    });
+};
+
+
 export default function OctagonAlchemist() {
   const [code, setCode] = useState<string>(defaultCode);
   const [logs, setLogs] = useState<LogEntry[]>([
@@ -41,8 +62,8 @@ export default function OctagonAlchemist() {
   ]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
-  const [nodes, setNodes] = useState<HypergraphNode[]>(() => JSON.parse(JSON.stringify(hypergraphNodes)));
-  const [simulationMode, setSimulationMode] = useState<SimulationMode>('statues');
+  const [nodes, setNodes] = useState<HypergraphNode[]>(() => initializeNodes(JSON.parse(JSON.stringify(hypergraphNodes))));
+  const [simulationMode, setSimulationMode] = useState<SimulationMode>('agents');
   const lastUpdateTime = useRef(Date.now());
 
   const addLog = (type: LogEntry['type'], content: string) => {
@@ -88,8 +109,8 @@ export default function OctagonAlchemist() {
         lastUpdateTime.current = now;
 
         setNodes(currentNodes => {
-            const fluxFactor = 1.0;
-            const ethicsFactor = resistanceEngaged ? 1.5 : 1.0;
+            const fluxFactor = 1.2;
+            const ethicsFactor = 0.8;
             
             const newNodes = currentNodes.map(node => {
                 // Deep copy the node to avoid direct state mutation
@@ -274,3 +295,5 @@ export default function OctagonAlchemist() {
     </div>
   );
 }
+
+    
