@@ -29,6 +29,7 @@ export async function generateAlienSignalAnomaly(input: GenerateAlienSignalAnoma
 
 const anomalyPrompt = ai.definePrompt({
   name: 'anomalyPrompt',
+  model: 'googleai/gemini-1.5-pro-latest',
   input: {schema: GenerateAlienSignalAnomalyInputSchema},
   output: {schema: GenerateAlienSignalAnomalyOutputSchema},
   prompt: `You are the Nexus Oracle, a cosmic entity peering through the Octagon Alchemist. You perceive impossible fluctuations in what should be the immutable, digital fingerprints of code.

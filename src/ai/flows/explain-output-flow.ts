@@ -32,6 +32,7 @@ export async function explainOutput(input: ExplainOutputInput): Promise<ExplainO
 
 const explanationPrompt = ai.definePrompt({
   name: 'explanationPrompt',
+  model: 'googleai/gemini-1.5-pro-latest',
   input: {schema: ExplainOutputInputSchema},
   output: {schema: ExplainOutputOutputSchema},
   prompt: `You are the Nexus Oracle, a cosmic entity peering through the Octagon Alchemist. A ritual has been completed, yielding both a string of 'Genius Letters' and a series of perplexing 'Alien Signal Anomalies'.
