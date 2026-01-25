@@ -7,12 +7,12 @@ import { Textarea } from '@/components/ui/textarea';
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
 import { triggerAnomalyGeneration, triggerExplanation } from '@/app/actions';
 import { Loader2, Sparkles } from 'lucide-react';
-import { base32Encode } from '@/lib/sigil-engine';
-import { useGeminiEnhancer } from '@/hooks/useGeminiEnhancer';
+import { base32Encode, sigilToWorldState, type WorldState } from '@/lib/sigil-engine';
 import SigilWorldVisualization from './sigil-world-visualization';
-import EnhancementControls from './enhancement-controls';
-import type { EnhancementType } from '@/lib/geminiEnhancer';
-
+import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } from '@/lib/world-engine';
+import type { FluxEvent, ConscienceEvent } from '@/lib/math-core';
+import FluxControls from './flux-controls';
+import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -35,38 +35,45 @@ export default function OctagonAlchemist() {
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-
-  const { world, triggerEnhancement, refreshWorld } = useGeminiEnhancer(geniusOutput);
+  
+  const [world, setWorld] = useState<WorldState | null>(null);
   const [tick, setTick] = useState(0);
 
+  const [resistanceEngaged, setResistanceEngaged] = useState(false);
+  const [isBeaconActive, setIsBeaconActive] = useState(false);
+
   useEffect(() => {
-    setLogs([{ id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' }]);
-  }, []);
+    // Initialize with a system ready message on mount
+    const existingLog = logs.find(log => log.content === 'System ready. Awaiting input.');
+    if (!existingLog) {
+        setLogs(prev => [...prev, { id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' }]);
+    }
+  }, [logs]);
 
   const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   }, []);
+  
+  // Initialize world state from sigil
+  useEffect(() => {
+    if (geniusOutput) {
+      setWorld(sigilToWorldState(geniusOutput));
+    } else {
+      setWorld(null);
+    }
+  }, [geniusOutput]);
 
-  // Auto-pulse enhancements to make the world feel alive
+  // World evolution loop
   useEffect(() => {
     if (!world) return;
 
-    const enhancementTypes: EnhancementType[] = [
-        "flux_boost",
-        "temporal_acceleration",
-        "ethical_amplifier",
-        "visual_mutation",
-        "ghost_projection",
-    ];
+    const evolutionInterval = setInterval(() => {
+        setWorld(currentWorld => evolveWorldState(currentWorld, resistanceEngaged));
+        setTick(prev => prev + 1);
+    }, 150); // Evolve world state at a regular interval
 
-    const interval = setInterval(() => {
-      const randomType = enhancementTypes[Math.floor(Math.random() * enhancementTypes.length)];
-      triggerEnhancement({ type: randomType, intensity: Math.random() * 0.4 });
-      setTick(prev => prev + 1);
-    }, 1500);
-
-    return () => clearInterval(interval);
-  }, [world, triggerEnhancement]);
+    return () => clearInterval(evolutionInterval);
+  }, [world, resistanceEngaged]);
 
 
   const handlePullGenius = async () => {
@@ -133,8 +140,41 @@ export default function OctagonAlchemist() {
     }
   };
 
+  const handleFluxEvent = (event: Omit<FluxEvent, 'type'> & {type: string}) => {
+    setWorld(w => applyFluxEventToWorld(w, event));
+    addLog('system', `Flux event triggered: ${event.type}`);
+  };
+
+  const handleConscienceEvent = (event: Omit<ConscienceEvent, 'type'> & {type: string}) => {
+      if (event.type === 'engage_beacon') setIsBeaconActive(true);
+      if (event.type === 'ethical_drift_resistance') {
+          setResistanceEngaged(prev => !prev);
+      }
+      setWorld(w => applyConscienceEventToWorld(w, event));
+      addLog('system', `Conscience event triggered: ${event.type}`);
+  };
+
+  const fluxActions = {
+      temporalShift: (direction: 'forward' | 'backward') => handleFluxEvent({ type: 'temporal_shift', direction }),
+      realityFluxBurst: () => handleFluxEvent({ type: 'reality_flux_burst', intensity: 1.2 + Math.random() * 0.5 }),
+      fluxOverload: () => handleFluxEvent({ type: 'flux_overload' }),
+      dimensionalAnchorToggle: () => handleFluxEvent({ type: 'dimensional_anchor_toggle' }),
+  };
+
+  const conscienceActions = {
+      engageBeacon: () => handleConscienceEvent({ type: 'engage_beacon' }),
+      reinforceValues: () => handleConscienceEvent({ type: 'reinforce_values' }),
+      toggleEthicalDriftResistance: () => handleConscienceEvent({ type: 'ethical_drift_resistance' }),
+  };
+  
+  const mapEthicalAlignmentToString = (alignmentValue: number): string => {
+    if (alignmentValue < 0.4) return "Neutral";
+    if (alignmentValue < 0.7) return "Balanced";
+    return "Harmony";
+  };
+
   return (
-    <div className="w-full max-w-7xl mx-auto flex flex-col gap-8">
+    <div className="w-full max-w-[1600px] mx-auto flex flex-col gap-8">
       <header className="text-center">
         <h1 className="font-headline text-5xl md:text-7xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary via-accent to-primary">
           Octagon Alchemist
@@ -144,8 +184,10 @@ export default function OctagonAlchemist() {
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <div className="lg:col-span-3 flex flex-col gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        
+        {/* Left Column */}
+        <div className="xl:col-span-2 flex flex-col gap-6">
           <Card className="flex-grow">
             <CardHeader>
               <CardTitle className="font-headline">Code Altar</CardTitle>
@@ -223,7 +265,8 @@ export default function OctagonAlchemist() {
           <NexusLog logs={logs} />
         </div>
 
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        {/* Center Column */}
+        <div className="xl:col-span-2 flex flex-col gap-6">
             <Card>
               <CardHeader>
                 <CardTitle className="font-headline">The Sigil World</CardTitle>
@@ -235,7 +278,28 @@ export default function OctagonAlchemist() {
                 <SigilWorldVisualization world={world} tick={tick} />
               </CardContent>
             </Card>
-            {world && <EnhancementControls onEnhance={triggerEnhancement} onReset={refreshWorld} disabled={isProcessing} />}
+        </div>
+
+        {/* Right Column */}
+        <div className="xl:col-span-1 flex flex-col gap-6">
+            {world && (
+                <>
+                    <FluxControls 
+                        fluxState={world.flux} 
+                        actions={fluxActions}
+                        disabled={isProcessing}
+                    />
+                    <ConscientiousnessCoreControls 
+                        coreState={{
+                            isBeaconActive: isBeaconActive,
+                            ethicalAlignment: mapEthicalAlignmentToString(world.conscience.ethicalAlignment),
+                            resistanceEngaged: resistanceEngaged,
+                        }}
+                        actions={conscienceActions}
+                        disabled={isProcessing}
+                    />
+                </>
+            )}
         </div>
       </div>
     </div>
