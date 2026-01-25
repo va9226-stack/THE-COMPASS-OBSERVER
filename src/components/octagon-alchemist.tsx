@@ -13,7 +13,8 @@ import FluxControls from './flux-controls';
 import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
-import { applyFluxEvent, applyConscienceEvent, mutateNode, type FluxEvent, type ConscienceEvent } from '@/lib/math-core';
+import { applyFluxEvent, applyConscienceEvent, mutateNode, type FluxEvent, type ConscienceEvent, type SimulationMode } from '@/lib/math-core';
+import SimulationControls from './simulation-controls';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -41,6 +42,7 @@ export default function OctagonAlchemist() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
   const [nodes, setNodes] = useState<HypergraphNode[]>(() => JSON.parse(JSON.stringify(hypergraphNodes)));
+  const [simulationMode, setSimulationMode] = useState<SimulationMode>('statues');
   const lastUpdateTime = useRef(Date.now());
 
   const addLog = (type: LogEntry['type'], content: string) => {
@@ -85,20 +87,23 @@ export default function OctagonAlchemist() {
         const deltaTime = (now - lastUpdateTime.current) / 1000; // time in seconds
         lastUpdateTime.current = now;
 
-        setNodes(currentNodes =>
-            currentNodes.map(node => {
-                const fluxFactor = 1.0;
-                const ethicsFactor = resistanceEngaged ? 1.5 : 1.0; // Resistance increases ethical stability
-                const mutatedNode = { ...node };
-                mutateNode(mutatedNode, fluxFactor, ethicsFactor);
+        setNodes(currentNodes => {
+            const fluxFactor = 1.0;
+            const ethicsFactor = resistanceEngaged ? 1.5 : 1.0;
+            
+            const newNodes = currentNodes.map(node => {
+                // Deep copy the node to avoid direct state mutation
+                const mutatedNode = JSON.parse(JSON.stringify(node));
+                mutateNode(mutatedNode, fluxFactor, ethicsFactor, simulationMode, currentNodes);
                 return mutatedNode;
-            })
-        );
+            });
+            return newNodes;
+        });
         animationFrameId = requestAnimationFrame(runSimulation);
     };
     animationFrameId = requestAnimationFrame(runSimulation);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [resistanceEngaged]);
+  }, [resistanceEngaged, simulationMode]);
 
 
   const handleEngageBeacon = () => {
@@ -239,7 +244,7 @@ export default function OctagonAlchemist() {
 
         <div className="lg:col-span-2 flex flex-col gap-6">
             <OctagonNexus animationTrigger={animationTrigger} nodes={nodes} />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <FluxControls 
                 fluxState={displayMetrics}
                 actions={{
@@ -257,6 +262,11 @@ export default function OctagonAlchemist() {
                   reinforceValues: handleReinforceValues,
                   toggleEthicalDriftResistance: handleToggleResistance,
                 }}
+              />
+              <SimulationControls 
+                mode={simulationMode} 
+                onModeChange={setSimulationMode} 
+                className="sm:col-span-2"
               />
             </div>
         </div>

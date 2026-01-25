@@ -13,6 +13,8 @@ export type ConscienceEvent = {
     engaged?: boolean;
 };
 
+export type SimulationMode = 'statues' | 'agents';
+
 const alignments: HypergraphNode['metrics']['ethical_alignment'][] = ['neutral', 'harmony', 'dissonance'];
 
 /**
@@ -71,7 +73,7 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
  * Applies continuous, probabilistic mutations to a node's state over time.
  * Also updates the visual properties based on the new state.
  */
-export function mutateNode(node: HypergraphNode, fluxFactor = 1, ethicsFactor = 1) {
+export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFactor: number, mode: SimulationMode, allNodes: HypergraphNode[]) {
   // Probabilistic mutation of temporal_phase
   const temporalDelta = (Math.random() - 0.5) * 0.05 * fluxFactor;
   node.metrics.temporal_phase += temporalDelta;
@@ -96,6 +98,47 @@ export function mutateNode(node: HypergraphNode, fluxFactor = 1, ethicsFactor = 
       node.metrics.temporal_phase *= 1.02;
       node.metrics.flux_level *= 1.01;
   }
+
+  // AGENTS MODE: Position mutation
+  if (mode === 'agents') {
+    const parent = node.parent_id ? allNodes.find(n => n.id === node.parent_id) : null;
+    const children = allNodes.filter(n => n.parent_id === node.id);
+    const neighbors = [parent, ...children].filter(Boolean) as HypergraphNode[];
+
+    const neighborInfluence = neighbors.reduce((acc, n) => acc + n.metrics.temporal_phase, 0);
+
+    const pullToParentFactor = 0.01;
+    const pushFromChildrenFactor = 0.005;
+
+    // Movement based on internal metrics
+    node.position.x += Math.sin(node.metrics.temporal_phase + neighborInfluence) * node.metrics.flux_level * 0.5;
+    node.position.y += Math.cos(node.metrics.temporal_phase + neighborInfluence) * node.metrics.flux_level * 0.5;
+
+    // Gravitational pull towards parent
+    if (parent) {
+      const dx = parent.position.x - node.position.x;
+      const dy = parent.position.y - node.position.y;
+      node.position.x += dx * pullToParentFactor;
+      node.position.y += dy * pullToParentFactor;
+    }
+
+    // Push away from children to avoid overlap
+    children.forEach(child => {
+        const dx = node.position.x - child.position.x;
+        const dy = node.position.y - child.position.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance > 0 && distance < 100) {
+            node.position.x += (dx / distance) * pushFromChildrenFactor;
+            node.position.y += (dy / distance) * pushFromChildrenFactor;
+        }
+    });
+    
+    // Boundary constraints
+    const bounds = { minX: 0, maxX: 700, minY: 0, maxY: 600 };
+    node.position.x = Math.max(bounds.minX, Math.min(node.position.x, bounds.maxX));
+    node.position.y = Math.max(bounds.minY, Math.min(node.position.y, bounds.maxY));
+  }
+
 
   // Clamp values to prevent runaway simulation
   node.metrics.flux_level = Math.max(0.5, Math.min(node.metrics.flux_level, 3.0));
