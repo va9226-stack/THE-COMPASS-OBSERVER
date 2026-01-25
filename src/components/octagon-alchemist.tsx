@@ -101,14 +101,15 @@ export default function OctagonAlchemist() {
       }
 
       // Check for anomalies
-      for (const byte of hashArray) {
-        if (byte > 200) { 
-          addLog('system', 'Anomaly detected! Querying the void...');
-          const digest = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
-          const result = await triggerAnomalyGeneration(digest);
-          if (result) {
-            addLog('anomaly', `Alien Signal: ${result.anomalyMessage}`);
-          }
+      const anomalyBytes = hashArray.filter(byte => byte > 200);
+      if (anomalyBytes.length > 0) {
+        addLog('system', `Anomalies detected! ${anomalyBytes.length} strange fluctuations... Querying the void...`);
+        const digest = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
+        const result = await triggerAnomalyGeneration(digest, anomalyBytes.length);
+        if (result && result.anomalyMessages) {
+          result.anomalyMessages.forEach(message => {
+            addLog('anomaly', `Alien Signal: ${message}`);
+          });
         }
       }
     } catch (error) {
