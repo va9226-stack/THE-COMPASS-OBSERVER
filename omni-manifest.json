@@ -1,0 +1,13 @@
+{
+  "ID": "OCTAGON-ALCHEMIST-BUILD",
+  "NAME": "Octagon Alchemist Omni-Build",
+  "TARGETS": {
+    "build_app": {
+      "name": "Build Next.js Application",
+      "description": "Runs the standard Next.js production build.",
+      "workdir": ".",
+      "build_command": "npm run build"
+    }
+  },
+  "POST_BUILD": []
+}
