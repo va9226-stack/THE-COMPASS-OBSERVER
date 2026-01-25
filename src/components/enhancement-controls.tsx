@@ -1,7 +1,7 @@
 'use client';
 import { Button } from "@/components/ui/button";
 import type { Enhancement } from "@/lib/geminiEnhancer";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
 import { Zap, Clock, HeartHandshake, Wand2, Ghost, RefreshCw } from "lucide-react";
 
 interface EnhancementControlsProps {
@@ -14,7 +14,8 @@ export default function EnhancementControls({ onEnhance, onReset, disabled }: En
   return (
     <Card>
         <CardHeader>
-            <CardTitle className="font-headline">Gemini Enhancer</CardTitle>
+            <CardTitle className="font-headline">World Enhancer</CardTitle>
+            <CardDescription>Directly manipulate the fabric of the Sigil World. Apply temporary mutations to its core parameters.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2 justify-center">
             <Button disabled={disabled} variant="outline" onClick={() => onEnhance({ type: "flux_boost", intensity: 0.5 })}>

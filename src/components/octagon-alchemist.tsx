@@ -222,7 +222,17 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <SigilWorldVisualization world={world} tick={tick} />
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">The Sigil World</CardTitle>
+                <CardDescription>
+                  This is a living data-sculpture of your code's essence. The sigil—a unique fingerprint of your input—deterministically generates this pocket universe, defining its physical laws, ethical alignment, and visual structure. It is a direct, repeatable, and interactive translation of abstract logic into a dynamic, aesthetic form.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <SigilWorldVisualization world={world} tick={tick} />
+              </CardContent>
+            </Card>
             {world && <EnhancementControls onEnhance={triggerEnhancement} onReset={refreshWorld} disabled={isProcessing} />}
         </div>
       </div>
