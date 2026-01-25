@@ -112,9 +112,17 @@ export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFacto
         node.angle += node.visual.rotation_speed;
     }
 
+  // --- Observer Effect ---
+  // The act of observation subtly modulates the system's state.
+  const OBSERVER_FLUX_SCALE = 0.02;
+  const OBSERVER_TEMPORAL_SCALE = 0.01;
+  const OBSERVER_ETHICS_SCALE = 0.005;
+
   // Probabilistic mutation of temporal_phase
   const temporalDelta = (Math.random() - 0.5) * 0.05 * fluxFactor;
   node.metrics.temporal_phase += temporalDelta;
+  // Observer influence on temporal_phase
+  node.metrics.temporal_phase += (Math.random() - 0.5) * OBSERVER_TEMPORAL_SCALE * fluxFactor;
 
   // Mutation of processing_multiplier
   if (Math.random() < 0.1) {
@@ -125,11 +133,25 @@ export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFacto
   if (Math.random() < 0.2) {
     node.metrics.flux_level += (Math.random() - 0.5) * 0.02 * fluxFactor;
   }
+  // Observer influence on flux_level
+  node.metrics.flux_level += (Math.random() - 0.5) * OBSERVER_FLUX_SCALE * fluxFactor;
+
 
   // Ethical influence pulls mutation toward stability
   if (node.metrics.ethical_alignment === 'good' || node.metrics.ethical_alignment === 'harmony') {
     node.metrics.temporal_phase *= 0.98 * ethicsFactor;
     node.metrics.flux_level = Math.max(1.1, node.metrics.flux_level * 0.99);
+  }
+
+  // Observer influence on ethical_alignment
+  if (Math.random() < OBSERVER_ETHICS_SCALE * ethicsFactor) {
+      const alignments: Array<HypergraphNode['metrics']['ethical_alignment']> = ['neutral', 'good', 'harmony'];
+      const currentIndex = alignments.indexOf(node.metrics.ethical_alignment);
+      if (currentIndex !== -1) {
+          const move = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
+          const newIndex = Math.max(0, Math.min(alignments.length - 1, currentIndex + move));
+          node.metrics.ethical_alignment = alignments[newIndex];
+      }
   }
   
   // Visuals are derived from metrics
