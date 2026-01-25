@@ -23,16 +23,14 @@ function deepThought(question) {
   return {
     question: question,
     answer: answer,
-    timestamp: new Date().toISOString()
+    timestamp: "2024-01-01T00:00:00.000Z"
   };
 }
 `;
 
 export default function OctagonAlchemist() {
   const [code, setCode] = useState<string>(defaultCode);
-  const [logs, setLogs] = useState<LogEntry[]>([
-    { id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' },
-  ]);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
@@ -40,6 +38,10 @@ export default function OctagonAlchemist() {
 
   const { world, triggerEnhancement, refreshWorld } = useGeminiEnhancer(geniusOutput);
   const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    setLogs([{ id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' }]);
+  }, []);
 
   const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
