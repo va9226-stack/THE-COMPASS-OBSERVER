@@ -36,7 +36,6 @@ interface OctagonNexusProps {
 
 const PULSE_SPEED = 0.5;
 const PULSE_FADE_SPEED = 0.01;
-const THREAD_FLOW_SPEED = 0.5;
 const GHOST_UPDATE_INTERVAL = 500; // ms
 const MAX_FUTURE_STEPS = 7;
 
@@ -44,37 +43,45 @@ const MAX_FUTURE_STEPS = 7;
 export default function OctagonNexus({ animationTrigger, nodes: propNodes }: OctagonNexusProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [drawableNodes, setDrawableNodes] = useState<DrawableNode[]>([]);
-  const [ghosts, setGhosts] = useState<DrawableNode[]>([]);
   const [pulses, setPulses] = useState<Pulse[]>([]);
   const animationFrameId = useRef<number>();
   const lastGhostUpdateTime = useRef<number>(0);
 
-  const drawableNodesRef = useRef(drawableNodes);
-  drawableNodesRef.current = drawableNodes;
+  // Refs to hold dynamic animation state without triggering re-renders
+  const drawableNodesRef = useRef<DrawableNode[]>([]);
+  const ghostNodesRef = useRef<DrawableNode[]>([]);
+  const nodeAnglesRef = useRef<{[id: string]: number}>({});
+
 
   const alignmentColors: Record<HypergraphNode['metrics']['ethical_alignment'], string> = {
     neutral: 'hsl(var(--primary))',
-    harmony: 'hsl(var(--chart-4))', // Gold/Yellow
-    dissonance: 'hsl(var(--chart-1))', // Red/Orange
+    good: 'hsl(var(--chart-4))',
   };
+
+  // Initialize angles when nodes are first provided
+  useEffect(() => {
+    if (propNodes.length > 0 && Object.keys(nodeAnglesRef.current).length === 0) {
+      const newAngles: {[id: string]: number} = {};
+      propNodes.forEach(node => {
+        newAngles[node.id] = node.angle || 0;
+      });
+      nodeAnglesRef.current = newAngles;
+    }
+  }, [propNodes]);
 
   const calculateCanvasPosition = useCallback((
     node: HypergraphNode,
+    angle: number,
     size: number,
     centerX: number,
     centerY: number
   ): { x: number; y: number } => {
-    const ringRadii = [0, size * 0.25, size * 0.4];
-    const ringRadius = ringRadii[node.ring] || size * 0.45;
-    
-    // Floating effect for anti-gravity
-    const floatingOffsetX = node.visual.floating ? Math.sin(Date.now() * 0.0005 + node.id.charCodeAt(0)) * 5 : 0;
-    const floatingOffsetY = node.visual.floating ? Math.cos(Date.now() * 0.0005 + node.id.charCodeAt(0)) * 5 : 0;
+    const baseRadius = size * 0.1;
+    const ringRadius = baseRadius + (node.ring * (size * 0.15));
     
     return {
-      x: centerX + ringRadius * Math.cos(node.angle!) + floatingOffsetX,
-      y: centerY + ringRadius * Math.sin(node.angle!) + floatingOffsetY,
+      x: centerX + ringRadius * Math.cos(angle),
+      y: centerY + ringRadius * Math.sin(angle),
     };
   }, []);
 
@@ -189,34 +196,44 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.globalAlpha = 1.0;
   }, []);
 
-  const initAndMapNodes = useCallback(() => {
+  const remapAndDrawNodes = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container || propNodes.length === 0) return;
 
     const size = Math.min(container.clientWidth, container.clientHeight, 800);
-    canvas.width = size;
-    canvas.height = size;
+    if(canvas.width !== size) {
+        canvas.width = size;
+        canvas.height = size;
+    }
     
     const centerX = size / 2;
     const centerY = size / 2;
     const baseRadius = size * 0.05;
 
-    setDrawableNodes(currentDrawable => {
-        const existingNodeMap = new Map(currentDrawable.map(n => [n.id, { highlighted: n.highlighted, highlightColor: n.highlightColor }]));
-        return propNodes.map(node => {
-            const existingVisuals = existingNodeMap.get(node.id);
-            const { x, y } = calculateCanvasPosition(node, size, centerX, centerY);
-            return {
-                ...node,
-                canvas_x: x,
-                canvas_y: y,
-                canvas_radius: baseRadius,
-                highlighted: existingVisuals?.highlighted || false,
-                highlightColor: existingVisuals?.highlightColor || `hsl(var(--accent))`,
-            }
-        });
+    const existingNodeMap = new Map(drawableNodesRef.current.map(n => [n.id, { highlighted: n.highlighted, highlightColor: n.highlightColor }]));
+
+    drawableNodesRef.current = propNodes.map(node => {
+        // Orbiting logic
+        if (node.visual.floating) {
+            const currentAngle = nodeAnglesRef.current[node.id] || node.angle || 0;
+            nodeAnglesRef.current[node.id] = currentAngle + node.visual.rotation_speed;
+        }
+
+        const angle = nodeAnglesRef.current[node.id] || node.angle || 0;
+        const { x, y } = calculateCanvasPosition(node, angle, size, centerX, centerY);
+        const existingVisuals = existingNodeMap.get(node.id);
+
+        return {
+            ...node,
+            canvas_x: x,
+            canvas_y: y,
+            canvas_radius: baseRadius,
+            highlighted: existingVisuals?.highlighted || false,
+            highlightColor: existingVisuals?.highlightColor || `hsl(var(--accent))`,
+        }
     });
+
   }, [propNodes, calculateCanvasPosition]);
 
   const updateGhostNodes = useCallback((nodes: DrawableNode[]) => {
@@ -230,9 +247,18 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const allGhosts: DrawableNode[] = [];
     nodes.forEach(node => {
         let tempNode = JSON.parse(JSON.stringify(node));
+        let tempAngle = nodeAnglesRef.current[node.id] || node.angle || 0;
+
         for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
+            // Simulate metric mutation
             mutateNode(tempNode, 0.5, 0.7, 'agents', nodes);
-            const { x, y } = calculateCanvasPosition(tempNode, size, centerX, centerY);
+            
+            // Simulate visual mutation (orbit)
+            if (tempNode.visual.floating) {
+                tempAngle += tempNode.visual.rotation_speed;
+            }
+
+            const { x, y } = calculateCanvasPosition(tempNode, tempAngle, size, centerX, centerY);
             
             const ghostDrawable: DrawableNode = {
                 ...JSON.parse(JSON.stringify(tempNode)),
@@ -250,7 +276,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
             allGhosts.push(ghostDrawable);
         }
     });
-    setGhosts(allGhosts);
+    ghostNodesRef.current = allGhosts;
   }, [calculateCanvasPosition]);
 
   const animate = useCallback(() => {
@@ -260,8 +286,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         return;
     };
     
-    // Manually trigger re-mapping positions for animation
-    initAndMapNodes();
+    // Update node positions and angles based on simulation
+    remapAndDrawNodes();
 
     const now = Date.now();
     if (now - lastGhostUpdateTime.current > GHOST_UPDATE_INTERVAL) {
@@ -270,9 +296,6 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     }
     
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-
-    const centerX = ctx.canvas.width / 2;
-    const centerY = ctx.canvas.height / 2;
     
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
@@ -287,8 +310,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
           if (parent) {
             ctx.beginPath();
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
-            const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * 0.2 * (1 + node.metrics.temporal_phase);
-            const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * 0.2 * (1 + node.metrics.temporal_phase);
+            const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * 0.2;
+            const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * 0.2;
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
             ctx.stroke();
           }
@@ -300,39 +323,42 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const currentPulseSpeed = PULSE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
     const currentPulseFadeSpeed = PULSE_FADE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
 
-    setPulses(prevPulses => {
-      const updatedPulses = prevPulses.map(p => ({
+    const newPulses = pulses.map(p => ({
         ...p,
         radius: p.radius + currentPulseSpeed,
         opacity: p.opacity - currentPulseFadeSpeed,
       })).filter(p => p.opacity > 0);
-      updatedPulses.forEach(pulse => drawPulse(ctx, pulse));
-      return updatedPulses;
-    });
-
-    ghosts.forEach(ghost => drawGhostNode(ctx, ghost));
+    
+    setPulses(newPulses);
+    
+    newPulses.forEach(pulse => drawPulse(ctx, pulse));
+    ghostNodesRef.current.forEach(ghost => drawGhostNode(ctx, ghost));
     drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [ghosts, drawNode, drawPulse, drawGhostNode, updateGhostNodes, initAndMapNodes]);
+  }, [pulses, remapAndDrawNodes, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
 
   useEffect(() => {
-    initAndMapNodes();
-    window.addEventListener('resize', initAndMapNodes);
+    // Initial setup
+    const handleResize = () => {
+        remapAndDrawNodes();
+    }
+    window.addEventListener('resize', handleResize);
+    remapAndDrawNodes();
     
     animationFrameId.current = requestAnimationFrame(animate);
 
     return () => {
-      window.removeEventListener('resize', initAndMapNodes);
+      window.removeEventListener('resize', handleResize);
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [initAndMapNodes, animate]);
+  }, [remapAndDrawNodes, animate]);
 
 
   useEffect(() => {
-    if (!animationTrigger || drawableNodes.length === 0) return;
+    if (!animationTrigger || drawableNodesRef.current.length === 0) return;
 
     const { hashArray } = animationTrigger;
     let i = 0;
@@ -340,26 +366,25 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const processByte = () => {
       if (i >= hashArray.length) {
         setTimeout(() => {
-           setDrawableNodes(ns => ns.map(n => ({...n, highlighted: false})));
+            drawableNodesRef.current.forEach(n => n.highlighted = false);
         }, 500);
         return;
       }
       
       const byte = hashArray[i];
-      const nodeIndex = byte % drawableNodes.length;
+      const nodeIndex = byte % drawableNodesRef.current.length;
       
       const r = hashArray[i % hashArray.length];
       const g = hashArray[(i + 1) % hashArray.length];
       const bColor = hashArray[(i + 2) % hashArray.length];
       const pulseColor = `rgb(${r},${g},${bColor})`;
       
-      setDrawableNodes(currentNodes => 
-        currentNodes.map((node, index) => ({
-          ...node,
-          highlighted: index === nodeIndex,
-          highlightColor: pulseColor,
-        }))
-      );
+      drawableNodesRef.current.forEach((node, index) => {
+          node.highlighted = index === nodeIndex;
+          if (index === nodeIndex) {
+              node.highlightColor = pulseColor;
+          }
+      });
       
       const targetNode = drawableNodesRef.current[nodeIndex];
       if (targetNode) {
@@ -381,7 +406,6 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     };
 
     processByte();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animationTrigger]);
 
   return (
@@ -392,5 +416,3 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     </Card>
   );
 }
-
-    

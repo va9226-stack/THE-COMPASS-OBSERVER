@@ -28,7 +28,7 @@ export function useConscientiousnessCore(listener: ConscientiousnessEventListene
     }, [broadcastEvent]);
 
     const reinforceValues = useCallback((): ConscienceEvent => {
-        broadcastEvent(`🎨 VALUES REINFORCED: Node alignments harmonized.`);
+        broadcastEvent(`🎨 VALUES REINFORCED: Node alignments harmonized toward 'good'.`);
         return { type: 'reinforce_values' };
     }, [broadcastEvent]);
 

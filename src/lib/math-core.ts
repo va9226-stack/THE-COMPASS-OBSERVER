@@ -15,22 +15,20 @@ export type ConscienceEvent = {
 
 export type SimulationMode = 'statues' | 'agents';
 
-const alignments: HypergraphNode['metrics']['ethical_alignment'][] = ['neutral', 'harmony', 'dissonance'];
-
 /**
  * Applies a single, discrete flux event from user controls. This function modifies the node in place.
  */
 export function applyFluxEvent(node: HypergraphNode, event: FluxEvent): void {
+  const intensity = event.intensity || 1.0;
   switch (event.type) {
     case 'engage_flux':
-      node.metrics.flux_level += 0.1 * node.metrics.processing_multiplier;
+      node.metrics.flux_level += 0.1 * intensity;
       break;
     case 'temporal_shift':
       const direction = event.direction ?? 'forward';
       node.metrics.temporal_phase += direction === 'forward' ? 0.1 : -0.1;
       break;
     case 'reality_flux_burst':
-      const intensity = event.intensity ?? 1.0;
       node.metrics.processing_multiplier *= intensity;
       node.metrics.flux_level *= intensity;
       break;
@@ -52,13 +50,11 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
     case 'engage_beacon':
       node.metrics.flux_level = 1.21;
       node.metrics.temporal_phase = 0.0;
-      node.metrics.ethical_alignment = 'harmony';
+      node.metrics.ethical_alignment = 'good';
       node.metrics.processing_multiplier = 1.0;
       break;
     case 'reinforce_values':
-        const currentIndex = alignments.indexOf(node.metrics.ethical_alignment);
-        const nextIndex = (currentIndex + 1) % alignments.length;
-        node.metrics.ethical_alignment = alignments[nextIndex];
+      node.metrics.ethical_alignment = 'good';
       break;
     case 'ethical_drift_resistance':
       if (event.engaged) {
@@ -74,6 +70,14 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
  * Also updates the visual properties based on the new state.
  */
 export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFactor: number, mode: SimulationMode, allNodes: HypergraphNode[]) {
+  // In 'statues' mode, we skip orbital mechanics
+  if (mode === 'statues') {
+      if (node.angle && node.visual.floating) {
+          // Reset to initial angle to prevent drifting when switching modes
+          // This part is handled in the rendering component now.
+      }
+  }
+
   // Probabilistic mutation of temporal_phase
   const temporalDelta = (Math.random() - 0.5) * 0.05 * fluxFactor;
   node.metrics.temporal_phase += temporalDelta;
@@ -89,31 +93,19 @@ export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFacto
   }
 
   // Ethical influence pulls mutation toward stability
-  if (node.metrics.ethical_alignment === 'harmony') {
+  if (node.metrics.ethical_alignment === 'good') {
     node.metrics.temporal_phase *= 0.98 * ethicsFactor;
     node.metrics.flux_level = Math.max(1.1, node.metrics.flux_level * 0.99);
   }
   
-  if (node.metrics.ethical_alignment === 'dissonance') {
-      node.metrics.temporal_phase *= 1.02;
-      node.metrics.flux_level *= 1.01;
-  }
-
-  // AGENTS MODE: Orbital mechanics
-  if (mode === 'agents') {
-    const rotationSpeed = node.visual.rotation_speed || 0.001;
-    const temporalInfluence = 1 + node.metrics.temporal_phase * 0.1;
-    node.angle = (node.angle || 0) + rotationSpeed * fluxFactor * temporalInfluence;
-  }
+  // Visuals are derived from metrics
+  node.visual.scale = 1 + Math.abs(node.metrics.temporal_phase) * 0.4;
+  node.visual.glow = node.metrics.flux_level > 1.3;
 
   // Clamp values to prevent runaway simulation
   node.metrics.flux_level = Math.max(0.5, Math.min(node.metrics.flux_level, 3.0));
   node.metrics.temporal_phase = Math.max(-2.0, Math.min(node.metrics.temporal_phase, 2.0));
   node.metrics.processing_multiplier = Math.max(0.5, Math.min(node.metrics.processing_multiplier, 4.0));
-
-  // Visual update
-  node.visual.scale = 1 + Math.abs(node.metrics.temporal_phase) * 0.2;
-  node.visual.glow = node.metrics.flux_level > 1.35;
 }
 
 
@@ -129,10 +121,8 @@ type NodeOutput = {
  */
 export function calculateNodeOutput(node: HypergraphNode): NodeOutput {
   let flux_mod = node.metrics.flux_level * (1 + node.metrics.temporal_phase);
-  if (node.metrics.ethical_alignment === 'harmony') {
+  if (node.metrics.ethical_alignment === 'good') {
     flux_mod *= 0.9; // ethical damping
-  } else if (node.metrics.ethical_alignment === 'dissonance') {
-    flux_mod *= 1.1; // ethical amplification
   }
 
   const stability = node.metrics.dimensional_anchor ? 1.0 : 0.8;
@@ -144,5 +134,3 @@ export function calculateNodeOutput(node: HypergraphNode): NodeOutput {
     stability: stability,
   };
 }
-
-    

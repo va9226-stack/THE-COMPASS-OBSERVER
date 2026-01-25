@@ -10,7 +10,7 @@ export type HypergraphNode = {
         temporal_phase: number;
         processing_multiplier: number;
         dimensional_anchor: boolean;
-        ethical_alignment: "neutral" | "harmony" | "dissonance";
+        ethical_alignment: "neutral" | "good";
         projected_processing?: number;
     };
     visual: { 
@@ -18,8 +18,8 @@ export type HypergraphNode = {
         glow: boolean; 
         scale: number, 
         opacity?: number,
-        rotation_speed?: number,
-        floating?: boolean;
+        rotation_speed: number,
+        floating: boolean;
     };
     metadata?: {
         project_id?: string;
@@ -40,7 +40,7 @@ export const hypergraphNodes: HypergraphNode[] = [
         "flux_level": 2.5,
         "temporal_phase": 0.0,
         "processing_multiplier": 2.0,
-        "ethical_alignment": "harmony",
+        "ethical_alignment": "good",
         "dimensional_anchor": false
       },
       "visual": {
@@ -48,7 +48,8 @@ export const hypergraphNodes: HypergraphNode[] = [
         "scale": 3,
         "glow": true,
         "rotation_speed": 0.001,
-        "floating": true
+        "floating": true,
+        "opacity": 1
       },
       "metadata": {
         "project_id": "studio-8093722658-d0231",
@@ -75,7 +76,8 @@ export const hypergraphNodes: HypergraphNode[] = [
         "scale": 1.5,
         "glow": true,
         "rotation_speed": 0.002,
-        "floating": true
+        "floating": true,
+        "opacity": 1
       },
       "metadata": {
         "lexicon_type": "district"
@@ -99,8 +101,9 @@ export const hypergraphNodes: HypergraphNode[] = [
         "color": "blue",
         "scale": 1.3,
         "glow": true,
-        "rotation_speed": 0.0025,
-        "floating": true
+        "rotation_speed": -0.0015,
+        "floating": true,
+        "opacity": 1
       },
       "metadata": {
         "lexicon_type": "district"
@@ -117,7 +120,7 @@ export const hypergraphNodes: HypergraphNode[] = [
         "flux_level": 1.2,
         "temporal_phase": 0.2,
         "processing_multiplier": 1.1,
-        "ethical_alignment": "dissonance",
+        "ethical_alignment": "neutral",
         "dimensional_anchor": false
       },
       "visual": {
@@ -125,7 +128,34 @@ export const hypergraphNodes: HypergraphNode[] = [
         "scale": 1.1,
         "glow": false,
         "rotation_speed": 0.005,
-        "floating": true
+        "floating": true,
+        "opacity": 1
+      },
+      "metadata": {
+        "lexicon_type": "district"
+      },
+      "futureStates": []
+    },
+    {
+      "id": "node_04",
+      "title": "Crater D",
+      "node_type": "district",
+      "ring": 2,
+      "parent_id": "node_02",
+      "metrics": {
+        "flux_level": 1.1,
+        "temporal_phase": -0.2,
+        "processing_multiplier": 1.0,
+        "ethical_alignment": "neutral",
+        "dimensional_anchor": false
+      },
+      "visual": {
+        "color": "orange",
+        "scale": 1.0,
+        "glow": false,
+        "rotation_speed": -0.004,
+        "floating": true,
+        "opacity": 1
       },
       "metadata": {
         "lexicon_type": "district"
@@ -133,5 +163,3 @@ export const hypergraphNodes: HypergraphNode[] = [
       "futureStates": []
     }
 ];
-
-    
