@@ -44,7 +44,7 @@ export default function OctagonAlchemist() {
   useEffect(() => {
     // Initialize with a system ready message on mount, avoiding hydration errors.
     if (logs.length === 0) {
-      setLogs([{ id: 'init', type: 'system', content: 'System ready. Awaiting input.' }]);
+      setLogs([{ id: 'init', type: 'system', content: 'OBSERVER: System ready. Awaiting input for observation.' }]);
       setLastScan(new Date().toISOString());
     }
   }, [logs.length]);
@@ -92,7 +92,21 @@ export default function OctagonAlchemist() {
       const sigil = base32Encode(new Uint8Array(hashBuffer));
       
       setGeniusOutput(sigil);
-      addLog('letters', `Genius Sigil: ${sigil}`);
+      addLog('letters', `Genius Sigil (Seal): ${sigil}`);
+      
+      const observation = {
+        event: "OBSERVATION",
+        environment: "SIGIL_WORLD",
+        fit: {
+            compatible: true,
+            reason: "Initial state observed. Seal is valid."
+        },
+        seal: sigil,
+        timestamp: new Date().toISOString()
+      };
+      
+      addLog('system', `OBSERVATION RECORDED:\n${JSON.stringify(observation, null, 2)}`);
+
       setLastScan(new Date().toISOString());
 
     } catch (error) {
