@@ -139,10 +139,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const { highlighted, highlightColor } = node;
     
     // Probabilistic fluctuation
-    const jitterX = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
-    const jitterY = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
-    const canvas_x = node.canvas_x + jitterX;
-    const canvas_y = node.canvas_y + jitterY;
+    let jitterX = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
+    let jitterY = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
     
     const { effective_flux } = calculateNodeOutput(node);
 
@@ -156,6 +154,20 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     if (node.visual.glow) {
       glowAmount = Math.max(glowAmount, 15);
     }
+
+    // Anchor node styling
+    if (node.metrics.dimensional_anchor) {
+        const anchorPulse = Math.sin(Date.now() * 0.0008) * 0.05 + 1.0; // Gentle pulse
+        radius *= anchorPulse;
+        glowAmount = Math.max(glowAmount, 25);
+        glowColor = 'hsl(var(--primary))';
+        color = 'hsl(var(--primary))';
+        lineWidth = 2.5;
+
+        // Anchors are stable reference points
+        jitterX = 0;
+        jitterY = 0;
+    }
     
     if (highlighted) {
       radius *= 1.15;
@@ -165,14 +177,24 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       lineWidth = 3;
     }
     
+    const canvas_x = node.canvas_x + jitterX;
+    const canvas_y = node.canvas_y + jitterY;
+
     // Observer proximity effect
     if (mousePos.current.x > 0) {
         const dx = canvas_x - mousePos.current.x;
         const dy = canvas_y - mousePos.current.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
+        
+        let proximityFactor = 0.5;
+        // Anchors are more sensitive to presence
+        if (node.metrics.dimensional_anchor) {
+            proximityFactor = 0.8;
+        }
+
         const proximity = Math.max(0, 1 - dist / 200); // Affects nodes within 200px
-        radius *= 1 + proximity * 0.5; // Scale up by 50% when close
-        glowAmount += proximity * 30;
+        radius *= 1 + proximity * proximityFactor;
+        glowAmount += proximity * (node.metrics.dimensional_anchor ? 50 : 30);
     }
 
     ctx.shadowBlur = glowAmount;
@@ -383,7 +405,6 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
-      ctx.lineWidth = 1;
       
       const nodeMap = new Map(drawableNodesRef.current.map(n => [n.id, n]));
       drawableNodesRef.current.forEach(node => {
@@ -407,8 +428,16 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
             
-            ctx.strokeStyle = `hsla(${180 + parent.metrics.temporal_phase * 20}, 80%, 60%, 0.3)`;
-            ctx.setLineDash([8, 12 - (parent.metrics.flux_level * 3)]);
+            // Edges connected to anchors are more prominent
+            if (parent.metrics.dimensional_anchor || node.metrics.dimensional_anchor) {
+                ctx.strokeStyle = `hsl(var(--primary) / 0.5)`;
+                ctx.setLineDash([4, 6]);
+                ctx.lineWidth = 1.5;
+            } else {
+                ctx.strokeStyle = `hsla(${180 + parent.metrics.temporal_phase * 20}, 80%, 60%, 0.3)`;
+                ctx.setLineDash([8, 12 - (parent.metrics.flux_level * 3)]);
+                ctx.lineWidth = 1.0;
+            }
             ctx.stroke();
           }
         }
@@ -430,7 +459,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     
     newPulses.forEach(pulse => drawPulse(ctx, pulse));
     ghostNodesRef.current.forEach(ghost => drawGhostNode(ctx, ghost));
-    drawableNodesRef.current.forEach(node => drawNode(ctx, node));
+    drawableNodesRef.current.forEach(node => drawNode(ctx, a));
 
     animationFrameId.current = requestAnimationFrame(animate);
   }, [particles, pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode, getNodeColor]);
