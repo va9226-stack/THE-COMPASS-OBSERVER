@@ -50,6 +50,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const animationFrameId = useRef<number>();
   const lastGhostUpdateTime = useRef<number>(0);
 
+  const drawableNodesRef = useRef(drawableNodes);
+  drawableNodesRef.current = drawableNodes;
+
   const alignmentColors: Record<HypergraphNode['metrics']['ethical_alignment'], string> = {
     neutral: 'hsl(var(--primary))',
     harmony: 'hsl(var(--chart-4))', // Gold/Yellow
@@ -236,18 +239,18 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
   const animate = useCallback(() => {
     const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx || drawableNodes.length === 0) {
+    if (!ctx || drawableNodesRef.current.length === 0) {
         animationFrameId.current = requestAnimationFrame(animate);
         return;
     };
     
     const now = Date.now();
     if (now - lastGhostUpdateTime.current > GHOST_UPDATE_INTERVAL) {
-        updateGhostNodes(drawableNodes);
+        updateGhostNodes(drawableNodesRef.current);
         lastGhostUpdateTime.current = now;
     }
     
-    const { projected_processing, stability } = calculateNodeOutput(drawableNodes[0]);
+    const { projected_processing, stability } = calculateNodeOutput(drawableNodesRef.current[0]);
 
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
@@ -258,9 +261,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.save();
     ctx.beginPath();
     ctx.strokeStyle = `hsla(180, 100%, 50%, ${stability})`;
-    ctx.lineWidth = drawableNodes.some(n => n.metrics.dimensional_anchor) ? 2 : 1;
+    ctx.lineWidth = drawableNodesRef.current.some(n => n.metrics.dimensional_anchor) ? 2 : 1;
     let currentBoundaryRadius = boundaryRadius;
-    if (!drawableNodes.every(n => n.metrics.dimensional_anchor)) { 
+    if (!drawableNodesRef.current.every(n => n.metrics.dimensional_anchor)) { 
         const ripple = Math.sin(Date.now() / 300) * 5 * projected_processing;
         currentBoundaryRadius += ripple;
     }
@@ -268,18 +271,18 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.stroke();
     ctx.restore();
 
-    if (drawableNodes.length > 1) {
+    if (drawableNodesRef.current.length > 1) {
       ctx.save();
       ctx.strokeStyle = `hsla(var(--primary), 0.3)`;
       ctx.lineWidth = 1;
       ctx.setLineDash([5, 15]);
       
-      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * projected_processing * (drawableNodes[0].metrics.temporal_phase + 1);
+      const lineDashOffset = (Date.now() / 10) * THREAD_FLOW_SPEED * projected_processing * (drawableNodesRef.current[0].metrics.temporal_phase + 1);
       ctx.lineDashOffset = lineDashOffset;
 
       ctx.beginPath();
-      const nodeMap = new Map(drawableNodes.map(n => [n.id, n]));
-      drawableNodes.forEach(node => {
+      const nodeMap = new Map(drawableNodesRef.current.map(n => [n.id, n]));
+      drawableNodesRef.current.forEach(node => {
         if (node.parent_id) {
           const parent = nodeMap.get(node.parent_id);
           if (parent) {
@@ -306,10 +309,10 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     });
 
     ghosts.forEach(ghost => drawGhostNode(ctx, ghost));
-    drawableNodes.forEach(node => drawNode(ctx, node));
+    drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [drawableNodes, ghosts, drawNode, drawPulse, drawGhostNode, updateGhostNodes]);
+  }, [ghosts, drawNode, drawPulse, drawGhostNode, updateGhostNodes]);
 
   useEffect(() => {
     initAndMapNodes();
@@ -324,10 +327,6 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       }
     };
   }, [initAndMapNodes, animate]);
-
-  useEffect(() => {
-    initAndMapNodes();
-  }, [propNodes, initAndMapNodes]);
 
 
   useEffect(() => {
