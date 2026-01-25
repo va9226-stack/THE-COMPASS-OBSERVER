@@ -10,6 +10,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { base32Encode } from '@/lib/sigil-engine';
 import OctagonNexus, { type AnimationTrigger } from './octagon-nexus';
 import { hypergraphNodes } from '@/lib/hypergraph-data';
+import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -35,10 +36,38 @@ export default function OctagonAlchemist() {
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
+  const [threatLevel, setThreatLevel] = useState<ThreatLevel>('none');
+  const [lastScan, setLastScan] = useState<string>(new Date().toLocaleTimeString());
 
   const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   }, []);
+
+  const calculateThreatLevel = (hash: number[]): ThreatLevel => {
+    // Check for a specific "redcoat" signature (e.g., 17 and 76, for 1776)
+    for (let i = 0; i < hash.length - 1; i++) {
+        if (hash[i] === 17 && hash[i+1] === 76) {
+            return 'imminent';
+        }
+    }
+    
+    const highThreatBytes = hash.filter(byte => byte > 240).length;
+    if (highThreatBytes > 3) {
+        return 'high';
+    }
+
+    const mediumThreatBytes = hash.filter(byte => byte > 220).length;
+    if (mediumThreatBytes > 5) {
+        return 'medium';
+    }
+
+    const lowThreatBytes = hash.filter(byte => byte > 190).length;
+    if (lowThreatBytes > 8) {
+        return 'low';
+    }
+
+    return 'none';
+  };
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
@@ -61,6 +90,15 @@ export default function OctagonAlchemist() {
       setAnimationTrigger({ hashArray, key: Date.now() });
       addLog('system', `HYPERGRAPH initialized from sigil.`);
 
+      // Scan for threats
+      const newThreatLevel = calculateThreatLevel(hashArray);
+      setThreatLevel(newThreatLevel);
+      setLastScan(new Date().toLocaleTimeString());
+      if (newThreatLevel === 'imminent') {
+        addLog('anomaly', '!!! IMMINENT THREAT DETECTED: Signature "Redcoat" !!!');
+      } else if (newThreatLevel !== 'none') {
+        addLog('system', `Threat scan complete. Level: ${newThreatLevel.toUpperCase()}`);
+      }
 
       // Check for anomalies
       for (const byte of hashArray) {
@@ -199,6 +237,7 @@ export default function OctagonAlchemist() {
 
         <div className="lg:col-span-2 flex flex-col gap-6">
             <OctagonNexus nodes={hypergraphNodes} animationTrigger={animationTrigger} />
+            <ThreatMonitor threatLevel={threatLevel} lastScan={lastScan} />
         </div>
       </div>
     </div>
