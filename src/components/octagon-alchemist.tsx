@@ -1,20 +1,15 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import OctagonNexus, { type AnimationTrigger } from '@/components/octagon-nexus';
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
 import { triggerAnomalyGeneration, triggerExplanation } from '@/app/actions';
 import { Loader2, Sparkles } from 'lucide-react';
-import { useFluxCapacitor } from '@/lib/flux-capacitor';
-import FluxControls from './flux-controls';
-import { useConscientiousnessCore } from '@/lib/conscientiousness-core';
-import ConscientiousnessCoreControls from './conscientiousness-core-controls';
-import { hypergraphNodes, type HypergraphNode } from '@/lib/hypergraph-data';
-import { applyFluxEvent, applyConscienceEvent, mutateNode, projectStateFromSigil, type FluxEvent, type ConscienceEvent, type SimulationMode } from '@/lib/math-core';
-import SimulationControls from './simulation-controls';
+import { base32Encode } from '@/lib/sigil-engine';
+import { useSigilWorld } from '@/hooks/use-sigil-world';
+import SigilWorldVisualization from './sigil-world-visualization';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -30,30 +25,6 @@ function deepThought(question) {
 }
 `;
 
-const initializeNodes = (nodes: HypergraphNode[]): HypergraphNode[] => {
-    const nodesByRing: { [key: number]: HypergraphNode[] } = {};
-    nodes.forEach(node => {
-        if (!nodesByRing[node.ring]) {
-            nodesByRing[node.ring] = [];
-        }
-        nodesByRing[node.ring].push(node);
-    });
-
-    return nodes.map(node => {
-        if (node.ring === 0) {
-            return { ...node, angle: 0 };
-        }
-        const ringNodes = nodesByRing[node.ring];
-        const indexInRing = ringNodes.findIndex(n => n.id === node.id);
-        const angleStep = (2 * Math.PI) / (ringNodes.length || 1);
-        return {
-            ...node,
-            angle: indexInRing * angleStep
-        };
-    });
-};
-
-
 export default function OctagonAlchemist() {
   const [code, setCode] = useState<string>(defaultCode);
   const [logs, setLogs] = useState<LogEntry[]>([
@@ -67,92 +38,12 @@ export default function OctagonAlchemist() {
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-  const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
-  const [nodes, setNodes] = useState<HypergraphNode[]>(() => initializeNodes(JSON.parse(JSON.stringify(hypergraphNodes))));
-  const [simulationMode, setSimulationMode] = useState<SimulationMode>('agents');
-  const lastUpdateTime = useRef(Date.now());
+  
+  const world = useSigilWorld(geniusOutput);
 
   const addLog = (type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   };
-
-  const applyEventToNodes = (event: FluxEvent | ConscienceEvent) => {
-    setNodes(currentNodes =>
-      currentNodes.map(node => {
-        const newNode = { ...node };
-        if ('direction' in event || 'intensity' in event || event.type.includes('flux') || event.type.includes('anchor')) {
-            applyFluxEvent(newNode, event as FluxEvent);
-        } else {
-            applyConscienceEvent(newNode, event as ConscienceEvent);
-        }
-        return newNode;
-      })
-    );
-  };
-
-  const {
-    resistanceEngaged,
-    engageBeacon,
-    reinforceValues,
-    toggleEthicalDriftResistance,
-  } = useConscientiousnessCore(addLog.bind(null, 'system'));
-
-  const {
-    engageFluxCapacitor,
-    temporalShift,
-    realityFluxBurst,
-    fluxOverload,
-    dimensionalAnchorToggle,
-  } = useFluxCapacitor(addLog.bind(null, 'system'), resistanceEngaged);
-
-  // Continuous mutation loop
-  useEffect(() => {
-    let animationFrameId: number;
-    const runSimulation = () => {
-        const now = Date.now();
-        const deltaTime = (now - lastUpdateTime.current) / 1000; // time in seconds
-        lastUpdateTime.current = now;
-
-        setNodes(currentNodes => {
-            const fluxFactor = 1.2;
-            const ethicsFactor = 0.8;
-            
-            const newNodes = currentNodes.map(node => {
-                // Deep copy the node to avoid direct state mutation
-                const mutatedNode = JSON.parse(JSON.stringify(node));
-                mutateNode(mutatedNode, fluxFactor, ethicsFactor, simulationMode, currentNodes);
-                return mutatedNode;
-            });
-            return newNodes;
-        });
-        animationFrameId = requestAnimationFrame(runSimulation);
-    };
-    animationFrameId = requestAnimationFrame(runSimulation);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [resistanceEngaged, simulationMode]);
-
-
-  const handleEngageBeacon = () => {
-    const event = engageBeacon();
-    applyEventToNodes(event);
-  };
-  
-  const handleReinforceValues = () => {
-    const event = reinforceValues();
-    applyEventToNodes(event);
-  };
-
-  const handleToggleResistance = () => {
-      const event = toggleEthicalDriftResistance();
-      applyEventToNodes(event);
-  };
-
-  const handleStabilizeFlux = () => {
-      addLog('system', "⚖️ FLUX STABILIZED: All temporal parameters normalized via Conscientiousness Core.");
-      const event: ConscienceEvent = { type: 'engage_beacon' };
-      applyEventToNodes(event);
-  };
-
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
@@ -167,38 +58,14 @@ export default function OctagonAlchemist() {
       const hashBuffer = await crypto.subtle.digest('SHA-256', codeBytes);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       
-      // Project the deterministic state from the generated sigil (hash)
-      addLog('system', 'Projecting repeatable system state from sigil...');
-      const sigilState = projectStateFromSigil(hashArray);
-      setNodes(currentNodes =>
-        currentNodes.map(node => {
-          const newNode = {
-            ...node,
-            metrics: {
-              ...node.metrics,
-              ...sigilState,
-            },
-          };
-          // Preserve special status of the core node
-          if (node.ring === 0) {
-            newNode.metrics.flux_level = 2.5;
-            newNode.metrics.processing_multiplier = 2.0;
-            newNode.metrics.ethical_alignment = "good";
-          }
-          return newNode;
-        })
-      );
-
-      const letters = hashArray.map(b => String.fromCharCode(65 + (b % 26))).join('');
-      setGeniusOutput(letters);
-      addLog('letters', `Genius Letters: ${letters}`);
-
-      // Trigger animation in the nexus
-      setAnimationTrigger({ hashArray, key: Math.random() });
+      const sigil = base32Encode(new Uint8Array(hashBuffer));
+      
+      setGeniusOutput(sigil);
+      addLog('letters', `Genius Sigil: ${sigil}`);
 
       // Check for anomalies
       for (const byte of hashArray) {
-        if (byte > 200 * (resistanceEngaged ? 1.5 : 1)) { // Harder to trigger anomaly with resistance
+        if (byte > 200) { 
           addLog('system', 'Anomaly detected! Querying the void...');
           const digest = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
           const result = await triggerAnomalyGeneration(digest);
@@ -241,35 +108,6 @@ export default function OctagonAlchemist() {
     }
   };
 
-  // Derive metrics for the control panels from the system's state.
-  const displayMetrics = useMemo(() => {
-    if (nodes.length === 0) return {
-        flux_level: 0,
-        temporal_phase: 0,
-        reality_coherence: 0,
-        processing_multiplier: 0,
-        dimensional_anchor: false,
-        ethicalAlignment: 'neutral',
-        isBeaconActive: false,
-        resistanceEngaged: false,
-    };
-    
-    const avgFlux = nodes.reduce((acc, n) => acc + n.metrics.flux_level, 0) / nodes.length;
-    const avgProcessing = nodes.reduce((acc, n) => acc + n.metrics.processing_multiplier, 0) / nodes.length;
-    const avgCoherence = nodes.reduce((acc, n) => acc + (n.metrics.reality_coherence ?? 0.8), 0) / nodes.length;
-    const firstNode = nodes[0];
-
-    return {
-        flux_level: avgFlux,
-        temporal_phase: firstNode.metrics.temporal_phase,
-        reality_coherence: avgCoherence,
-        processing_multiplier: avgProcessing,
-        dimensional_anchor: firstNode.metrics.dimensional_anchor,
-        ethicalAlignment: firstNode.metrics.ethical_alignment,
-        isBeaconActive: nodes.some(n => n.metrics.ethical_alignment === 'harmony'),
-        resistanceEngaged: resistanceEngaged,
-    };
-  }, [nodes, resistanceEngaged]);
 
   return (
     <div className="w-full max-w-7xl mx-auto flex flex-col gap-8">
@@ -316,7 +154,7 @@ export default function OctagonAlchemist() {
                 <Card className="mt-4 bg-background/30 border-primary/30">
                   <CardHeader>
                     <CardTitle className="font-headline text-primary">Transmuted Essence</CardTitle>
-                    <CardDescription>The distilled letters from the code's soul.</CardDescription>
+                    <CardDescription>The distilled sigil from the code's soul.</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="font-mono text-center text-xl lg:text-2xl tracking-widest break-all p-4 bg-background/50 rounded-lg border border-primary/20 shadow-inner">
@@ -362,32 +200,11 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <OctagonNexus animationTrigger={animationTrigger} nodes={nodes} />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <FluxControls 
-                fluxState={displayMetrics}
-                actions={{
-                  temporalShift: (dir) => applyEventToNodes(temporalShift(dir)),
-                  realityFluxBurst: () => applyEventToNodes(realityFluxBurst()),
-                  stabilizeFlux: handleStabilizeFlux,
-                  fluxOverload: () => applyEventToNodes(fluxOverload()),
-                  dimensionalAnchorToggle: () => applyEventToNodes(dimensionalAnchorToggle()),
-                }}
-              />
-              <ConscientiousnessCoreControls
-                coreState={displayMetrics}
-                actions={{
-                  engageBeacon: handleEngageBeacon,
-                  reinforceValues: handleReinforceValues,
-                  toggleEthicalDriftResistance: handleToggleResistance,
-                }}
-              />
-              <SimulationControls 
-                mode={simulationMode} 
-                onModeChange={setSimulationMode} 
-                className="sm:col-span-2"
-              />
-            </div>
+            <Card className="aspect-square w-full max-w-[800px] mx-auto bg-card/50 border-primary/20 shadow-lg shadow-primary/10">
+              <CardContent className="p-0 h-full flex items-center justify-center">
+                <SigilWorldVisualization world={world} />
+              </CardContent>
+            </Card>
         </div>
       </div>
     </div>
