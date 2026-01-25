@@ -50,38 +50,29 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   // Refs to hold dynamic animation state without triggering re-renders
   const drawableNodesRef = useRef<DrawableNode[]>([]);
   const ghostNodesRef = useRef<DrawableNode[]>([]);
-  const nodeAnglesRef = useRef<{[id: string]: number}>({});
-
 
   const alignmentColors: Record<HypergraphNode['metrics']['ethical_alignment'], string> = {
     neutral: 'hsl(var(--primary))',
     good: 'hsl(var(--chart-4))',
+    harmony: 'hsl(var(--primary))',
   };
 
-  // Initialize angles when nodes are first provided
-  useEffect(() => {
-    if (propNodes.length > 0 && Object.keys(nodeAnglesRef.current).length === 0) {
-      const newAngles: {[id: string]: number} = {};
-      propNodes.forEach(node => {
-        newAngles[node.id] = node.angle || 0;
-      });
-      nodeAnglesRef.current = newAngles;
-    }
-  }, [propNodes]);
-
   const calculateCanvasPosition = useCallback((
-    node: HypergraphNode,
-    angle: number,
+    node: Omit<HypergraphNode, 'angle'> & { angle: number },
     size: number,
     centerX: number,
     centerY: number
   ): { x: number; y: number } => {
-    const baseRadius = size * 0.1;
-    const ringRadius = baseRadius + (node.ring * (size * 0.15));
+    // Ring 0 is the center
+    if (node.ring === 0) {
+        return { x: centerX, y: centerY };
+    }
+    const baseRadius = size * 0.20; // Start rings further out
+    const ringRadius = baseRadius + ((node.ring -1) * (size * 0.15));
     
     return {
-      x: centerX + ringRadius * Math.cos(angle),
-      y: centerY + ringRadius * Math.sin(angle),
+      x: centerX + ringRadius * Math.cos(node.angle),
+      y: centerY + ringRadius * Math.sin(node.angle),
     };
   }, []);
 
@@ -95,7 +86,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       ctx.lineTo(node.canvas_x + radius * Math.cos(angle), node.canvas_y + radius * Math.sin(angle));
     }
     ctx.closePath();
-    ctx.strokeStyle = alignmentColors[node.metrics.ethical_alignment];
+    ctx.strokeStyle = alignmentColors[node.metrics.ethical_alignment] || alignmentColors.neutral;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
@@ -106,7 +97,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     
     const { effective_flux } = calculateNodeOutput(node);
 
-    let radius = node.canvas_radius * node.visual.scale;
+    let radius = (node.canvas_radius / (node.ring + 1.5)) * node.visual.scale;
     let color = alignmentColors[node.metrics.ethical_alignment] || alignmentColors.neutral;
     let lineWidth = 1.5;
 
@@ -214,14 +205,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const existingNodeMap = new Map(drawableNodesRef.current.map(n => [n.id, { highlighted: n.highlighted, highlightColor: n.highlightColor }]));
 
     drawableNodesRef.current = propNodes.map(node => {
-        // Orbiting logic
-        if (node.visual.floating) {
-            const currentAngle = nodeAnglesRef.current[node.id] || node.angle || 0;
-            nodeAnglesRef.current[node.id] = currentAngle + node.visual.rotation_speed;
-        }
-
-        const angle = nodeAnglesRef.current[node.id] || node.angle || 0;
-        const { x, y } = calculateCanvasPosition(node, angle, size, centerX, centerY);
+        const { x, y } = calculateCanvasPosition({ ...node, angle: node.angle || 0 }, size, centerX, centerY);
         const existingVisuals = existingNodeMap.get(node.id);
 
         return {
@@ -247,18 +231,16 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const allGhosts: DrawableNode[] = [];
     nodes.forEach(node => {
         let tempNode = JSON.parse(JSON.stringify(node));
-        let tempAngle = nodeAnglesRef.current[node.id] || node.angle || 0;
+        let tempAngle = node.angle || 0;
 
         for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
             // Simulate metric mutation
             mutateNode(tempNode, 0.5, 0.7, 'agents', nodes);
             
-            // Simulate visual mutation (orbit)
-            if (tempNode.visual.floating) {
-                tempAngle += tempNode.visual.rotation_speed;
-            }
-
-            const { x, y } = calculateCanvasPosition(tempNode, tempAngle, size, centerX, centerY);
+            // Simulate visual mutation (orbit) - already handled in mutateNode
+            tempAngle = tempNode.angle || tempAngle;
+            
+            const { x, y } = calculateCanvasPosition({ ...tempNode, angle: tempAngle }, size, centerX, centerY);
             
             const ghostDrawable: DrawableNode = {
                 ...JSON.parse(JSON.stringify(tempNode)),
@@ -320,8 +302,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
       ctx.restore();
     }
     
-    const currentPulseSpeed = PULSE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
-    const currentPulseFadeSpeed = PULSE_FADE_SPEED * (drawableNodesRef.current[0]?.metrics.projected_processing || 1);
+    const firstNode = drawableNodesRef.current.length > 0 ? drawableNodesRef.current[0] : null;
+    const currentPulseSpeed = PULSE_SPEED * (firstNode?.metrics.projected_processing || 1);
+    const currentPulseFadeSpeed = PULSE_FADE_SPEED * (firstNode?.metrics.projected_processing || 1);
 
     const newPulses = pulses.map(p => ({
         ...p,
@@ -344,12 +327,19 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         remapAndDrawNodes();
     }
     window.addEventListener('resize', handleResize);
-    remapAndDrawNodes();
     
-    animationFrameId.current = requestAnimationFrame(animate);
+    // Defer initial drawing until after first layout calculation
+    const id = requestAnimationFrame(() => {
+        remapAndDrawNodes();
+        if (animationFrameId.current) {
+            cancelAnimationFrame(animationFrameId.current);
+        }
+        animationFrameId.current = requestAnimationFrame(animate);
+    });
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      cancelAnimationFrame(id);
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }

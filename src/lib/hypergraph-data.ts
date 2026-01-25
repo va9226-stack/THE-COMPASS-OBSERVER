@@ -10,7 +10,7 @@ export type HypergraphNode = {
         temporal_phase: number;
         processing_multiplier: number;
         dimensional_anchor: boolean;
-        ethical_alignment: "neutral" | "good";
+        ethical_alignment: "neutral" | "good" | "harmony";
         projected_processing?: number;
     };
     visual: { 
@@ -45,9 +45,9 @@ export const hypergraphNodes: HypergraphNode[] = [
       },
       "visual": {
         "color": "gold",
-        "scale": 3,
+        "scale": 2,
         "glow": true,
-        "rotation_speed": 0.001,
+        "rotation_speed": 0.0005,
         "floating": true,
         "opacity": 1
       },
@@ -137,29 +137,55 @@ export const hypergraphNodes: HypergraphNode[] = [
       "futureStates": []
     },
     {
-      "id": "node_04",
-      "title": "Crater D",
-      "node_type": "district",
-      "ring": 2,
-      "parent_id": "node_02",
-      "metrics": {
-        "flux_level": 1.1,
-        "temporal_phase": -0.2,
-        "processing_multiplier": 1.0,
-        "ethical_alignment": "neutral",
-        "dimensional_anchor": false
+        "id": "node_04",
+        "title": "Crater D",
+        "node_type": "district",
+        "ring": 2,
+        "parent_id": "node_01",
+        "metrics": {
+          "flux_level": 1.1,
+          "temporal_phase": -0.3,
+          "processing_multiplier": 1.4,
+          "ethical_alignment": "neutral",
+          "dimensional_anchor": false
+        },
+        "visual": {
+          "color": "green",
+          "scale": 1.2,
+          "glow": false,
+          "rotation_speed": -0.003,
+          "floating": true,
+          "opacity": 1
+        },
+        "metadata": {
+          "lexicon_type": "district"
+        },
+        "futureStates": []
       },
-      "visual": {
-        "color": "orange",
-        "scale": 1.0,
-        "glow": false,
-        "rotation_speed": -0.004,
-        "floating": true,
-        "opacity": 1
-      },
-      "metadata": {
-        "lexicon_type": "district"
-      },
-      "futureStates": []
-    }
+      {
+        "id": "node_05",
+        "title": "Crater E",
+        "node_type": "district",
+        "ring": 2,
+        "parent_id": "node_02",
+        "metrics": {
+          "flux_level": 1.4,
+          "temporal_phase": 0.4,
+          "processing_multiplier": 1.2,
+          "ethical_alignment": "neutral",
+          "dimensional_anchor": false
+        },
+        "visual": {
+          "color": "orange",
+          "scale": 1.4,
+          "glow": true,
+          "rotation_speed": 0.004,
+          "floating": true,
+          "opacity": 1
+        },
+        "metadata": {
+          "lexicon_type": "district"
+        },
+        "futureStates": []
+      }
 ];

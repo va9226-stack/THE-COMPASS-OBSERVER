@@ -40,6 +40,9 @@ const initializeNodes = (nodes: HypergraphNode[]): HypergraphNode[] => {
     });
 
     return nodes.map(node => {
+        if (node.ring === 0) {
+            return { ...node, angle: 0 };
+        }
         const ringNodes = nodesByRing[node.ring];
         const indexInRing = ringNodes.findIndex(n => n.id === node.id);
         const angleStep = (2 * Math.PI) / (ringNodes.length || 1);
@@ -77,7 +80,7 @@ export default function OctagonAlchemist() {
     setNodes(currentNodes =>
       currentNodes.map(node => {
         const newNode = { ...node };
-        if ('direction' in event || event.type.includes('flux') || event.type.includes('anchor')) {
+        if ('direction' in event || 'intensity' in event || event.type.includes('flux') || event.type.includes('anchor')) {
             applyFluxEvent(newNode, event as FluxEvent);
         } else {
             applyConscienceEvent(newNode, event as ConscienceEvent);
@@ -142,9 +145,7 @@ export default function OctagonAlchemist() {
 
   const handleToggleResistance = () => {
       const event = toggleEthicalDriftResistance();
-      if(event.engaged) {
-        applyEventToNodes(event);
-      }
+      applyEventToNodes(event);
   };
 
   const handleStabilizeFlux = () => {

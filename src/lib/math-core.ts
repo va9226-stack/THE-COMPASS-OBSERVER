@@ -50,7 +50,7 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
     case 'engage_beacon':
       node.metrics.flux_level = 1.21;
       node.metrics.temporal_phase = 0.0;
-      node.metrics.ethical_alignment = 'good';
+      node.metrics.ethical_alignment = 'harmony';
       node.metrics.processing_multiplier = 1.0;
       break;
     case 'reinforce_values':
@@ -70,13 +70,10 @@ export function applyConscienceEvent(node: HypergraphNode, event: ConscienceEven
  * Also updates the visual properties based on the new state.
  */
 export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFactor: number, mode: SimulationMode, allNodes: HypergraphNode[]) {
-  // In 'statues' mode, we skip orbital mechanics
-  if (mode === 'statues') {
-      if (node.angle && node.visual.floating) {
-          // Reset to initial angle to prevent drifting when switching modes
-          // This part is handled in the rendering component now.
-      }
-  }
+    // In 'statues' mode, nodes are static and do not orbit.
+    if (mode === 'agents' && node.visual.floating && node.angle !== undefined) {
+        node.angle += node.visual.rotation_speed;
+    }
 
   // Probabilistic mutation of temporal_phase
   const temporalDelta = (Math.random() - 0.5) * 0.05 * fluxFactor;
@@ -93,7 +90,7 @@ export function mutateNode(node: HypergraphNode, fluxFactor: number, ethicsFacto
   }
 
   // Ethical influence pulls mutation toward stability
-  if (node.metrics.ethical_alignment === 'good') {
+  if (node.metrics.ethical_alignment === 'good' || node.metrics.ethical_alignment === 'harmony') {
     node.metrics.temporal_phase *= 0.98 * ethicsFactor;
     node.metrics.flux_level = Math.max(1.1, node.metrics.flux_level * 0.99);
   }
@@ -121,7 +118,7 @@ type NodeOutput = {
  */
 export function calculateNodeOutput(node: HypergraphNode): NodeOutput {
   let flux_mod = node.metrics.flux_level * (1 + node.metrics.temporal_phase);
-  if (node.metrics.ethical_alignment === 'good') {
+  if (node.metrics.ethical_alignment === 'good' || node.metrics.ethical_alignment === 'harmony') {
     flux_mod *= 0.9; // ethical damping
   }
 

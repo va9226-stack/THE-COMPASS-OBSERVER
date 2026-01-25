@@ -32,7 +32,7 @@ export function useConscientiousnessCore(listener: ConscientiousnessEventListene
         return { type: 'reinforce_values' };
     }, [broadcastEvent]);
 
-    const toggleEthicalDriftResistance = useCallback(() => {
+    const toggleEthicalDriftResistance = useCallback((): ConscienceEvent => {
         const newState = !resistanceEngaged;
         if (newState) {
             broadcastEvent('🛡️ ETHICAL DRIFT RESISTANCE: Engaged. Flux effects dampened.');
@@ -41,7 +41,7 @@ export function useConscientiousnessCore(listener: ConscientiousnessEventListene
         }
         setResistanceEngaged(newState);
         // This action directly applies the dampening effect when toggled on.
-        return { type: 'ethical_drift_resistance' as const, engaged: newState };
+        return { type: 'ethical_drift_resistance', engaged: newState };
     }, [broadcastEvent, resistanceEngaged]);
 
 
