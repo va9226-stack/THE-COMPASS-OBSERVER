@@ -7,6 +7,21 @@ export function evolveWorldState(world: WorldState | null, resistanceEngaged: bo
     if (!world) return null;
 
     const newWorld = JSON.parse(JSON.stringify(world));
+
+    // If the dimensional anchor is engaged, the world state rapidly stabilizes.
+    if (newWorld.flux.dimensionalAnchor) {
+        newWorld.flux.fluxLevel += (1.0 - newWorld.flux.fluxLevel) * 0.05; // Decay towards 1.0
+        newWorld.flux.temporalPhase *= 0.95; // Decay towards 0
+        newWorld.conscience.ethicalAlignment += (0.5 - newWorld.conscience.ethicalAlignment) * 0.05; // Decay towards 0.5
+        newWorld.visuals.gravityDefiance *= 0.95; // Decay towards 0
+        
+        // When close to stable, snap to it.
+        if (Math.abs(newWorld.flux.fluxLevel - 1.0) < 0.01) newWorld.flux.fluxLevel = 1.0;
+        if (Math.abs(newWorld.flux.temporalPhase) < 0.01) newWorld.flux.temporalPhase = 0;
+        if (Math.abs(newWorld.visuals.gravityDefiance) < 0.01) newWorld.visuals.gravityDefiance = 0;
+        
+        return newWorld;
+    }
     
     const fluxFactor = resistanceEngaged ? 0.25 : 1;
 
