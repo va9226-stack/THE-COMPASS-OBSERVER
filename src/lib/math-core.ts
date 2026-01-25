@@ -102,7 +102,7 @@ export function mutateNode(node: HypergraphNode, fluxFactor = 1, ethicsFactor = 
   node.metrics.temporal_phase = Math.max(-2.0, Math.min(node.metrics.temporal_phase, 2.0));
   node.metrics.processing_multiplier = Math.max(0.5, Math.min(node.metrics.processing_multiplier, 4.0));
 
-  // Visual update
+  // Visual update - these are now calculated inside the nexus
   node.visual.scale = 1 + Math.abs(node.metrics.temporal_phase) * 0.2;
   node.visual.glow = node.metrics.flux_level > 1.35;
 }

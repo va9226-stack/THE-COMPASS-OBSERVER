@@ -38,6 +38,8 @@ const PULSE_SPEED = 0.5;
 const PULSE_FADE_SPEED = 0.01;
 const THREAD_FLOW_SPEED = 0.5;
 const GHOST_UPDATE_INTERVAL = 500; // ms
+const MAX_FUTURE_STEPS = 5;
+
 
 export default function OctagonNexus({ animationTrigger, nodes: propNodes }: OctagonNexusProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -58,7 +60,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.save();
     ctx.globalAlpha = node.visual.opacity || 0.4;
     ctx.beginPath();
-    const radius = node.canvas_radius * (node.visual.scale || 1) * 0.8;
+    const radius = node.canvas_radius * (node.visual.scale || 1);
      for (let i = 0; i < 8; i++) {
       const angle = (Math.PI / 4) * i - Math.PI / 8;
       ctx.lineTo(node.canvas_x + radius * Math.cos(angle), node.canvas_y + radius * Math.sin(angle));
@@ -167,16 +169,29 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   }, [propNodes]);
 
   const updateGhostNodes = useCallback((nodes: DrawableNode[]) => {
-    const newGhosts = nodes.map(node => {
-        const futureNode = JSON.parse(JSON.stringify(node));
-        for (let i = 0; i < 5; i++) {
-            mutateNode(futureNode, 0.5, 0.7);
+    const allGhosts: DrawableNode[] = [];
+    nodes.forEach(node => {
+        let tempNode = JSON.parse(JSON.stringify(node));
+        for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
+            mutateNode(tempNode, 0.5, 0.7); // Use dampened factors for projection
+            
+            const ghostDrawable: DrawableNode = {
+                ...JSON.parse(JSON.stringify(tempNode)),
+                canvas_x: node.canvas_x, // Use original canvas position
+                canvas_y: node.canvas_y,
+                canvas_radius: node.canvas_radius,
+                highlighted: false,
+                highlightColor: '',
+                visual: {
+                    ...tempNode.visual,
+                    opacity: 0.4 - (i * (0.4 / MAX_FUTURE_STEPS)),
+                    scale: tempNode.visual.scale * (0.8 - (i * 0.05)),
+                }
+            };
+            allGhosts.push(ghostDrawable);
         }
-        futureNode.visual.scale *= 0.8;
-        futureNode.visual.opacity = 0.4;
-        return futureNode;
     });
-    setGhosts(newGhosts);
+    setGhosts(allGhosts);
   }, []);
 
   const animate = useCallback(() => {

@@ -29,7 +29,8 @@ export const hypergraphNodes: HypergraphNode[] = [
         "dimensional_anchor": true,
         "ethical_alignment": "neutral"
       },
-      "visual": { "color": "green", "scale": 1, "glow": false }
+      "visual": { "color": "green", "scale": 1, "glow": false },
+      "futureStates": []
     },
     {
       "id": "node_02",
@@ -44,7 +45,8 @@ export const hypergraphNodes: HypergraphNode[] = [
         "dimensional_anchor": true,
         "ethical_alignment": "neutral"
       },
-      "visual": { "color": "purple", "scale": 1, "glow": false }
+      "visual": { "color": "purple", "scale": 1, "glow": false },
+      "futureStates": []
     },
     {
       "id": "node_03",
@@ -59,7 +61,8 @@ export const hypergraphNodes: HypergraphNode[] = [
         "dimensional_anchor": true,
         "ethical_alignment": "neutral"
       },
-      "visual": { "color": "blue", "scale": 1, "glow": false }
+      "visual": { "color": "blue", "scale": 1, "glow": false },
+      "futureStates": []
     },
     {
       "id": "node_04",
@@ -74,6 +77,7 @@ export const hypergraphNodes: HypergraphNode[] = [
         "dimensional_anchor": true,
         "ethical_alignment": "neutral"
       },
-      "visual": { "color": "orange", "scale": 1, "glow": false }
+      "visual": { "color": "orange", "scale": 1, "glow": false },
+      "futureStates": []
     }
 ];
