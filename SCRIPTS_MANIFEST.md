@@ -1,10 +1,10 @@
-# Octagon Alchemist - Scripts Manifest
+# The Compass Observer - Scripts Manifest
 
-This document outlines the purpose and role of each key script within the Octagon Alchemist's intelligence structure.
+This document outlines the purpose and role of each key script within The Compass Observer's intelligence structure.
 
 ### Core Orchestration & Interface
 
-*   **`src/app/page.tsx`**: The main entry point of the application. Its sole purpose is to materialize the `OctagonAlchemist` interface.
+*   **`src/app/page.tsx`**: The main entry point of the application. Its sole purpose is to materialize the `CompassObserver` interface.
 *   **`src/app/layout.tsx`**: The foundational blueprint for the user interface. It defines the global styles, fonts, and overall page structure.
 *   **`src/components/octagon-alchemist.tsx`**: This is your command console, the **Architect's Mind**. It orchestrates the entire ritual, managing the code input, triggering the transmutation, and rendering the sub-agencies (log, visualization, controls).
 *   **`src/components/nexus-log.tsx`**: The system's official chronicler. It records all system events from the transmutation.

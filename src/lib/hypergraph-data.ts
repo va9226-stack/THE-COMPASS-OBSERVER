@@ -34,7 +34,7 @@ export type HypergraphNode = {
 export const hypergraphNodes: HypergraphNode[] = [
     {
       "id": "core_district",
-      "title": "Octagon Alchemist",
+      "title": "The Compass Observer",
       "node_type": "capital_district",
       "ring": 0,
       "parent_id": null,

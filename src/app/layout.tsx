@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Octagon Alchemist',
-  description: 'Harness the power of code to generate arcane insights.',
+  title: 'The Compass Observer',
+  description: 'An artifact for observing the nature of code and its dependencies.',
   manifest: '/manifest.json',
 };
 

@@ -1,5 +1,5 @@
-# Firebase Studio
+# The Compass Observer
 
-This is a NextJS starter in Firebase Studio.
+This is an interface for observing the nature of creation by transmuting code into a living, interactive sigil.
 
-To get started, take a look at src/app/page.tsx.
+To get started, take a look at `src/app/page.tsx`.

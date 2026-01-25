@@ -1,6 +1,6 @@
 {
-  "ID": "OCTAGON-ALCHEMIST-BUILD",
-  "NAME": "Octagon Alchemist Omni-Build",
+  "ID": "COMPASS-OBSERVER-BUILD",
+  "NAME": "The Compass Observer Omni-Build",
   "TARGETS": {
     "build_app": {
       "name": "Build Next.js Application",

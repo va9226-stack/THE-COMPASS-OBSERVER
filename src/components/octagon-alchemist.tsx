@@ -14,9 +14,9 @@ import FluxControls from './flux-controls';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
 
-const defaultCode = `// Welcome to the Octagon Alchemist.
-// Paste your code here to begin the ritual.
-// The essence of your logic will be distilled into an evolving world.
+const defaultCode = `// Welcome to The Compass Observer.
+// Place your code upon the altar to begin the observation.
+// The essence of your logic will be distilled into a living world.
 
 function deepThought(question) {
   const answer = 42;
@@ -28,7 +28,7 @@ function deepThought(question) {
 }
 `;
 
-export default function OctagonAlchemist() {
+export default function CompassObserver() {
   const [code, setCode] = useState<string>(defaultCode);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
@@ -92,7 +92,7 @@ export default function OctagonAlchemist() {
       const sigil = base32Encode(new Uint8Array(hashBuffer));
       
       setGeniusOutput(sigil);
-      addLog('letters', `Genius Sigil (Seal): ${sigil}`);
+      addLog('letters', `Observation Sigil (Seal): ${sigil}`);
       
       const observation = {
         event: "OBSERVATION",
@@ -110,8 +110,8 @@ export default function OctagonAlchemist() {
       setLastScan(new Date().toISOString());
 
     } catch (error) {
-      console.error('Error during genius pull:', error);
-      addLog('system', 'An error occurred during the ritual.');
+      console.error('Error during observation:', error);
+      addLog('system', 'An error occurred during the observation ritual.');
     } finally {
       setIsProcessing(false);
     }
@@ -176,10 +176,10 @@ export default function OctagonAlchemist() {
     <div className="w-full max-w-[1600px] mx-auto flex flex-col gap-8">
       <header className="text-center">
         <h1 className="font-headline text-5xl md:text-7xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary via-accent to-primary">
-          Octagon Alchemist
+          The Compass Observer
         </h1>
         <p className="text-muted-foreground mt-2 text-lg">
-          Transmute code into cosmic insights.
+          An interface for observing the nature of creation.
         </p>
       </header>
 
@@ -191,7 +191,7 @@ export default function OctagonAlchemist() {
             <CardHeader>
               <CardTitle className="font-headline">Code Altar</CardTitle>
               <CardDescription>
-                Place your code upon the altar to begin the transmutation.
+                Place your code upon the altar to begin the observation.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
@@ -209,16 +209,16 @@ export default function OctagonAlchemist() {
                 {isProcessing ? (
                   <>
                     <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Transmuting...
+                    Observing...
                   </>
                 ) : (
-                  'Pull Genius'
+                  'Observe'
                 )}
               </Button>
                {geniusOutput && (
                 <Card className="mt-4 bg-background/30 border-primary/30">
                   <CardHeader>
-                    <CardTitle className="font-headline text-primary">Transmuted Essence</CardTitle>
+                    <CardTitle className="font-headline text-primary">Observation Essence</CardTitle>
                     <CardDescription>The distilled sigil from the code's soul.</CardDescription>
                   </CardHeader>
                   <CardContent>
