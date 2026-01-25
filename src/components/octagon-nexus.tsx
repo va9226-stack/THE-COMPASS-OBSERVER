@@ -101,7 +101,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     let color = alignmentColors[node.metrics.ethical_alignment] || alignmentColors.neutral;
     let lineWidth = 1.5;
 
-    let glowAmount = effective_flux > 1.25 ? (effective_flux - 1.25) * 15 : 0;
+    let glowAmount = effective_flux > 1.25 ? (effective_flux - 1.25) * 20 : 0;
     let glowColor = 'hsl(var(--accent))';
 
     if (node.visual.glow) {
@@ -187,17 +187,11 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.globalAlpha = 1.0;
   }, []);
 
-  const remapAndDrawNodes = useCallback(() => {
+  const remapNodes = useCallback(() => {
     const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container || propNodes.length === 0) return;
-
-    const size = Math.min(container.clientWidth, container.clientHeight, 800);
-    if(canvas.width !== size) {
-        canvas.width = size;
-        canvas.height = size;
-    }
+    if (!canvas || propNodes.length === 0) return;
     
+    const size = canvas.width / (window.devicePixelRatio || 1);
     const centerX = size / 2;
     const centerY = size / 2;
     const baseRadius = size * 0.05;
@@ -223,7 +217,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const updateGhostNodes = useCallback((nodes: DrawableNode[]) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const size = canvas.width;
+    
+    const size = canvas.width / (window.devicePixelRatio || 1);
     const centerX = size / 2;
     const centerY = size / 2;
     const baseRadius = size * 0.05;
@@ -234,10 +229,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         let tempAngle = node.angle || 0;
 
         for (let i = 0; i < MAX_FUTURE_STEPS; i++) {
-            // Simulate metric mutation
             mutateNode(tempNode, 0.5, 0.7, 'agents', nodes);
             
-            // Simulate visual mutation (orbit) - already handled in mutateNode
             tempAngle = tempNode.angle || tempAngle;
             
             const { x, y } = calculateCanvasPosition({ ...tempNode, angle: tempAngle }, size, centerX, centerY);
@@ -268,16 +261,14 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         return;
     };
     
-    // Update node positions and angles based on simulation
-    remapAndDrawNodes();
-
     const now = Date.now();
     if (now - lastGhostUpdateTime.current > GHOST_UPDATE_INTERVAL) {
         updateGhostNodes(drawableNodesRef.current);
         lastGhostUpdateTime.current = now;
     }
     
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    const dpr = window.devicePixelRatio || 1;
+    ctx.clearRect(0, 0, ctx.canvas.width / dpr, ctx.canvas.height / dpr);
     
     if (drawableNodesRef.current.length > 1) {
       ctx.save();
@@ -292,8 +283,10 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
           if (parent) {
             ctx.beginPath();
             ctx.moveTo(parent.canvas_x, parent.canvas_y);
-            const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * 0.2;
-            const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * 0.2;
+            // Dynamic ripple on edges based on parent's temporal phase
+            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5) * 0.2;
+            const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * temporalWarp;
+            const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * temporalWarp;
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
             ctx.stroke();
           }
@@ -319,32 +312,40 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
-  }, [pulses, remapAndDrawNodes, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
+  }, [pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode]);
+
 
   useEffect(() => {
-    // Initial setup
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
     const handleResize = () => {
-        remapAndDrawNodes();
-    }
-    window.addEventListener('resize', handleResize);
-    
-    // Defer initial drawing until after first layout calculation
-    const id = requestAnimationFrame(() => {
-        remapAndDrawNodes();
-        if (animationFrameId.current) {
-            cancelAnimationFrame(animationFrameId.current);
-        }
-        animationFrameId.current = requestAnimationFrame(animate);
-    });
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        
+        const ctx = canvas.getContext('2d');
+        ctx?.scale(dpr, dpr);
+        
+        remapNodes();
+    };
+
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
+
+    handleResize();
+
+    animationFrameId.current = requestAnimationFrame(animate);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(id);
+      resizeObserver.disconnect();
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [remapAndDrawNodes, animate]);
+  }, [remapNodes, animate]);
 
 
   useEffect(() => {
