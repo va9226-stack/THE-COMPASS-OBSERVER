@@ -76,7 +76,8 @@ export function mapSigilToState(bytes: Uint8Array) {
       ringCount: 1 + (b(11) % 6),
       gravityDefiance: b(12) / 255,
       cityEmergenceRate: b(13) / 255
-    }
+    },
+    futureStates: [] as any[],
   };
 }
 

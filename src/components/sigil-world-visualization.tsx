@@ -1,99 +1,99 @@
 'use client';
 
 import { motion } from "framer-motion";
-import { useMemo } from 'react';
-import { sigilToWorldState } from '@/lib/sigil-engine';
-import { cn } from "@/lib/utils";
+import type { WorldState } from "@/lib/sigil-engine";
+import { useMemo } from "react";
 
-type WorldState = ReturnType<typeof sigilToWorldState> | null;
+interface Props {
+  world: WorldState | null;
+  tick: number;
+}
 
-export default function SigilWorldVisualization({ world }: { world: WorldState }) {
+export default function SigilWorldVisualization({ world, tick }: Props) {
   if (!world) {
-    // Render a placeholder or default state when world is null
     return (
-        <div className="relative flex items-center justify-center w-full h-full overflow-hidden">
+        <div className="relative flex items-center justify-center w-full h-[600px] bg-black/80 rounded-xl overflow-hidden">
             <div className="text-primary/50 font-mono">Awaiting Sigil...</div>
         </div>
     );
   }
 
-  const { visuals, flux, conscience } = world;
+  const { visuals, flux, conscience, futureStates = [] } = world;
 
-  const isOverloaded = flux.fluxLevel > 2.9;
+  const center = { x: 300, y: 300 }; // Center for a 600x600 canvas
 
-  const particles = useMemo(() => Array.from({ length: Math.floor(visuals.cityEmergenceRate * 40) }), [visuals.cityEmergenceRate]);
+  const particles = useMemo(() => Array.from({ length: Math.floor(visuals.cityEmergenceRate * 50) }), [visuals.cityEmergenceRate]);
 
   return (
-    <div className="relative w-full h-[500px] overflow-hidden bg-black/60 rounded-xl">
-      
-      {/* Central Disk */}
+    <div className="relative w-full h-[600px] bg-black/80 rounded-xl overflow-hidden">
+      {/* Core Disk */}
       <motion.div
-        className={cn(
-            "absolute left-1/2 top-1/2 w-40 h-40 rounded-full",
-            isOverloaded ? "bg-gradient-to-br from-destructive to-primary" : "bg-gradient-to-br from-primary to-accent"
-        )}
+        className="absolute left-1/2 top-1/2 w-40 h-40 rounded-full bg-gradient-to-br from-primary to-accent"
         style={{ transform: "translate(-50%, -50%)" }}
         animate={{
-          rotate: flux.temporalPhase * 20,
-          scale: isOverloaded 
-            ? [1.5, 1.3, 1.6, 1.2, 1.5] 
-            : 1 + visuals.gravityDefiance * 0.3
+          rotate: flux.temporalPhase * 30,
+          scale: 1 + visuals.gravityDefiance * 0.4
         }}
-        transition={isOverloaded 
-            ? { duration: 0.2, repeat: Infinity, ease: "linear" } 
-            : { type: 'spring', stiffness: 50 }}
+        transition={{ type: "spring", stiffness: 80 }}
       />
 
       {/* Saturn Rings */}
       {Array.from({ length: visuals.ringCount }).map((_, i) => {
         const radius = visuals.orbitalRadius + i * 25;
-
         return (
           <motion.div
-            key={i}
-            className="absolute left-1/2 top-1/2 rounded-full border border-primary/40"
+            key={`ring-${i}-${tick}`}
+            className="absolute left-1/2 top-1/2 rounded-full border border-primary/50"
             style={{
               width: radius * 2,
               height: radius * 2,
               transform: "translate(-50%, -50%)"
             }}
-            animate={{
-              rotate: flux.temporalPhase * (10 + i * 5)
-            }}
-            transition={{ type: 'spring', stiffness: 20 }}
+            animate={{ rotate: flux.temporalPhase * (15 + i * 10) }}
+            transition={{ type: "linear", duration: 20 + i * 5, repeat: Infinity }}
           />
         );
       })}
 
-      {/* City Emergence Particles */}
-      {particles.map((_, i) => (
+      {/* Ghost / Future States */}
+      {futureStates.map((ghost, idx) => (
         <motion.div
-          key={`city-${i}`}
-          className="absolute w-2 h-2 bg-accent rounded-sm"
-          initial={{
-            x: "50%",
-            y: "50%",
-            opacity: 0
+          key={`ghost-${idx}-${tick}`}
+          className="absolute w-3 h-3 bg-accent rounded-full"
+          style={{
+            left: center.x + (Math.random() - 0.5) * 400,
+            top: center.y + (Math.random() - 0.5) * 400
           }}
           animate={{
-            x: `${50 + (Math.random() - 0.5) * 80}%`,
-            y: `${50 + (Math.random() - 0.5) * 80}%`,
-            opacity: 1
+            opacity: [0, 0.4, 0],
+            scale: [0.5, 1, 0.5]
           }}
-          transition={{
-            duration: 2 + Math.random() * 2,
-            repeat: Infinity,
-            repeatType: "mirror"
-          }}
+          transition={{ repeat: Infinity, duration: 3 + Math.random() * 2 }}
         />
       ))}
 
-      {/* Ethics / Flux HUD */}
-      <div className="absolute bottom-2 left-2 text-xs text-primary-foreground/70 font-mono bg-black/30 p-2 rounded">
+      {/* City Particles */}
+      {particles.map((_, i) => (
+        <motion.div
+          key={`particle-${i}-${tick}`}
+          className="absolute w-2 h-2 bg-foreground rounded-sm"
+          initial={{ x: center.x, y: center.y, opacity: 0 }}
+          animate={{
+            x: center.x + (Math.random() - 0.5) * 500,
+            y: center.y + (Math.random() - 0.5) * 500,
+            opacity: [0, 1, 0]
+          }}
+          transition={{ repeat: Infinity, duration: 4 + Math.random() * 3, ease: "linear" }}
+        />
+      ))}
+
+      {/* HUD */}
+      <div className="absolute bottom-4 left-4 text-xs text-primary-foreground/70 font-mono bg-black/50 p-2 rounded-md space-y-1">
         <div>Flux: {flux.fluxLevel.toFixed(2)}</div>
-        <div>Temporal: {flux.temporalPhase.toFixed(2)}</div>
+        <div>Temporal Phase: {flux.temporalPhase.toFixed(2)}</div>
         <div>Ethics: {conscience.ethicalAlignment.toFixed(2)}</div>
-        <div>Guardian: {conscience.guardianBias}</div>
+        <div>Guardian Bias: {conscience.guardianBias}</div>
+        <div>Future States: {futureStates.length}</div>
       </div>
     </div>
   );

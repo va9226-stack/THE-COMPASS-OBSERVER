@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,9 +8,11 @@ import NexusLog, { type LogEntry } from '@/components/nexus-log';
 import { triggerAnomalyGeneration, triggerExplanation } from '@/app/actions';
 import { Loader2, Sparkles } from 'lucide-react';
 import { base32Encode } from '@/lib/sigil-engine';
-import OctagonNexus, { type AnimationTrigger } from './octagon-nexus';
-import { hypergraphNodes } from '@/lib/hypergraph-data';
-import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
+import { useGeminiEnhancer } from '@/hooks/useGeminiEnhancer';
+import SigilWorldVisualization from './sigil-world-visualization';
+import EnhancementControls from './enhancement-controls';
+import type { EnhancementType } from '@/lib/geminiEnhancer';
+
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -35,46 +37,41 @@ export default function OctagonAlchemist() {
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
   const [isExplaining, setIsExplaining] = useState<boolean>(false);
   const [explanation, setExplanation] = useState<string | null>(null);
-  const [animationTrigger, setAnimationTrigger] = useState<AnimationTrigger | null>(null);
-  const [threatLevel, setThreatLevel] = useState<ThreatLevel>('none');
-  const [lastScan, setLastScan] = useState<string>(new Date().toLocaleTimeString());
+
+  const { world, triggerEnhancement, refreshWorld } = useGeminiEnhancer(geniusOutput);
+  const [tick, setTick] = useState(0);
 
   const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
   }, []);
 
-  const calculateThreatLevel = (hash: number[]): ThreatLevel => {
-    // Check for a specific "redcoat" signature (e.g., 17 and 76, for 1776)
-    for (let i = 0; i < hash.length - 1; i++) {
-        if (hash[i] === 17 && hash[i+1] === 76) {
-            return 'imminent';
-        }
-    }
-    
-    const highThreatBytes = hash.filter(byte => byte > 240).length;
-    if (highThreatBytes > 3) {
-        return 'high';
-    }
+  // Auto-pulse enhancements to make the world feel alive
+  useEffect(() => {
+    if (!world) return;
 
-    const mediumThreatBytes = hash.filter(byte => byte > 220).length;
-    if (mediumThreatBytes > 5) {
-        return 'medium';
-    }
+    const enhancementTypes: EnhancementType[] = [
+        "flux_boost",
+        "temporal_acceleration",
+        "ethical_amplifier",
+        "visual_mutation",
+        "ghost_projection",
+    ];
 
-    const lowThreatBytes = hash.filter(byte => byte > 190).length;
-    if (lowThreatBytes > 8) {
-        return 'low';
-    }
+    const interval = setInterval(() => {
+      const randomType = enhancementTypes[Math.floor(Math.random() * enhancementTypes.length)];
+      triggerEnhancement({ type: randomType, intensity: Math.random() * 0.4 });
+      setTick(prev => prev + 1);
+    }, 1500);
 
-    return 'none';
-  };
+    return () => clearInterval(interval);
+  }, [world, triggerEnhancement]);
+
 
   const handlePullGenius = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
     setGeniusOutput(null);
     setExplanation(null);
-    setAnimationTrigger(null);
     addLog('system', 'Digesting code essence...');
 
     try {
@@ -87,18 +84,6 @@ export default function OctagonAlchemist() {
       
       setGeniusOutput(sigil);
       addLog('letters', `Genius Sigil: ${sigil}`);
-      setAnimationTrigger({ hashArray, key: Date.now() });
-      addLog('system', `HYPERGRAPH initialized from sigil.`);
-
-      // Scan for threats
-      const newThreatLevel = calculateThreatLevel(hashArray);
-      setThreatLevel(newThreatLevel);
-      setLastScan(new Date().toLocaleTimeString());
-      if (newThreatLevel === 'imminent') {
-        addLog('anomaly', '!!! IMMINENT THREAT DETECTED: Signature "Redcoat" !!!');
-      } else if (newThreatLevel !== 'none') {
-        addLog('system', `Threat scan complete. Level: ${newThreatLevel.toUpperCase()}`);
-      }
 
       // Check for anomalies
       const anomalyBytes = hashArray.filter(byte => byte > 200);
@@ -187,7 +172,7 @@ export default function OctagonAlchemist() {
                   'Pull Genius'
                 )}
               </Button>
-               {geniusOutput && !isProcessing && (
+               {geniusOutput && (
                 <Card className="mt-4 bg-background/30 border-primary/30">
                   <CardHeader>
                     <CardTitle className="font-headline text-primary">Transmuted Essence</CardTitle>
@@ -200,7 +185,7 @@ export default function OctagonAlchemist() {
                     <Button
                       variant="outline"
                       onClick={handleExplainOutcome}
-                      disabled={isExplaining}
+                      disabled={isExplaining || isProcessing}
                       className="w-full mt-4 border-accent/50 text-accent hover:bg-accent/10"
                     >
                       {isExplaining ? (
@@ -237,8 +222,8 @@ export default function OctagonAlchemist() {
         </div>
 
         <div className="lg:col-span-2 flex flex-col gap-6">
-            <OctagonNexus nodes={hypergraphNodes} animationTrigger={animationTrigger} />
-            <ThreatMonitor threatLevel={threatLevel} lastScan={lastScan} />
+            <SigilWorldVisualization world={world} tick={tick} />
+            {world && <EnhancementControls onEnhance={triggerEnhancement} onReset={refreshWorld} disabled={isProcessing} />}
         </div>
       </div>
     </div>
