@@ -71,29 +71,33 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   const drawableNodesRef = useRef<DrawableNode[]>([]);
   const ghostNodesRef = useRef<DrawableNode[]>([]);
   
-  const getNodeColor = (node: DrawableNode): string => {
-    const flux = node.metrics.flux_level || 1;
-    const phase = Math.abs(node.metrics.temporal_phase || 0);
-    const coherence = node.metrics.reality_coherence || 1;
+  const getNodeColor = useCallback((node: DrawableNode): string => {
+    const flux = (node.metrics.flux_level || 1) - 1.0; // range ~0-2
+    const phase = Math.abs(node.metrics.temporal_phase || 0); // range ~0-2
+    const coherence = node.metrics.reality_coherence || 1; // range 0.7-1
 
-    // Gold for high flux, Violet for high phase, Blue for high coherence
-    const goldHue = 45;
-    const violetHue = 280;
-    const blueHue = 220;
+    const gold = { h: 50, s: 95, l: 60 };
+    const violet = { h: 280, s: 90, l: 65 };
+    const plasmaBlue = { h: 220, s: 100, l: 70 };
+    const teal = { h: 170, s: 85, l: 55 };
 
-    // Interpolate hue based on dominant metric
-    let hue = blueHue;
-    if (flux > 1.6 && flux > phase) {
-        hue = goldHue;
-    } else if (phase > 0.8) {
-        hue = violetHue;
-    }
+    // Blend colors based on metrics
+    const fluxWeight = Math.min(1, flux / 1.5);
+    const phaseWeight = Math.min(1, phase / 1.5);
+    const coherenceWeight = (coherence - 0.7) / 0.3;
+
+    let h = plasmaBlue.h * (1 - coherenceWeight) + teal.h * coherenceWeight;
+    h = h * (1 - fluxWeight) + gold.h * fluxWeight;
+    h = h * (1 - phaseWeight) + violet.h * phaseWeight;
+
+    let s = plasmaBlue.s * (1 - fluxWeight) + gold.s * fluxWeight;
+    s = s * (1 - coherenceWeight) + teal.s * coherenceWeight;
     
-    const saturation = 70 + (flux - 1) * 20; // More flux = more saturated
-    const lightness = 45 + (phase) * 10; // More phase = lighter
+    let l = plasmaBlue.l * (1 - phaseWeight) + violet.l * phaseWeight;
+    l = l * (1 - fluxWeight) + gold.l * fluxWeight;
 
-    return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-  };
+    return `hsl(${h % 360}, ${Math.min(100, s)}%, ${Math.min(85, l)}%)`;
+  }, []);
 
   const calculateCanvasPosition = useCallback((
     node: Omit<HypergraphNode, 'angle'> & { angle: number },
@@ -116,7 +120,8 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
   const drawGhostNode = useCallback((ctx: CanvasRenderingContext2D, node: DrawableNode) => {
     ctx.save();
-    ctx.globalAlpha = node.visual.opacity || 0.35;
+    ctx.globalAlpha = (node.visual.opacity || 0.35) * 0.5; // More transparent
+    ctx.filter = 'blur(2px)'; // Ethereal blur
     ctx.beginPath();
     const radius = node.canvas_radius * (node.visual.scale || 1) * 0.7;
      for (let i = 0; i < 8; i++) {
@@ -131,7 +136,13 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
   }, [getNodeColor]);
 
   const drawNode = useCallback((ctx: CanvasRenderingContext2D, node: DrawableNode) => {
-    const { canvas_x, canvas_y, highlighted, highlightColor } = node;
+    const { highlighted, highlightColor } = node;
+    
+    // Probabilistic fluctuation
+    const jitterX = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
+    const jitterY = (Math.random() - 0.5) * (node.metrics.flux_level - 0.8);
+    const canvas_x = node.canvas_x + jitterX;
+    const canvas_y = node.canvas_y + jitterY;
     
     const { effective_flux } = calculateNodeOutput(node);
 
@@ -159,9 +170,9 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         const dx = canvas_x - mousePos.current.x;
         const dy = canvas_y - mousePos.current.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const proximity = Math.max(0, 1 - dist / 150); // Affects nodes within 150px
-        radius *= 1 + proximity * 0.3; // Scale up by 30% when close
-        glowAmount += proximity * 20;
+        const proximity = Math.max(0, 1 - dist / 200); // Affects nodes within 200px
+        radius *= 1 + proximity * 0.5; // Scale up by 50% when close
+        glowAmount += proximity * 30;
     }
 
     ctx.shadowBlur = glowAmount;
@@ -230,8 +241,11 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.arc(pulse.x, pulse.y, pulse.radius, 0, 2 * Math.PI);
     ctx.strokeStyle = pulse.color;
     ctx.globalAlpha = pulse.opacity;
+    ctx.shadowColor = pulse.color;
+    ctx.shadowBlur = 15 * pulse.opacity;
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.globalAlpha = 1.0;
   }, []);
 
@@ -329,15 +343,15 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
     newParticles.forEach(p => {
         ctx.beginPath();
-        ctx.globalAlpha = p.life / 50; // Fade out
+        ctx.globalAlpha = p.life / 60; // Fade out
         ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
     });
     ctx.globalAlpha = 1.0;
     
-    // Create ephemeral bridges
-    if (Math.random() < 0.03) { // Lower chance for clarity
+    // Create ephemeral bridges (entanglement)
+    if (Math.random() < 0.05) { 
         const energeticNodes = drawableNodesRef.current.filter(n => n.metrics.flux_level > 1.5);
         if (energeticNodes.length >= 2) {
             const nodeA = energeticNodes[Math.floor(Math.random() * energeticNodes.length)];
@@ -353,12 +367,13 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     ctx.save();
     ctx.setLineDash([2, 4]);
     bridgesRef.current.forEach(bridge => {
+        const bridgeColor = getNodeColor(bridge.from);
         ctx.beginPath();
         ctx.moveTo(bridge.from.canvas_x, bridge.from.canvas_y);
         ctx.lineTo(bridge.to.canvas_x, bridge.to.canvas_y);
-        ctx.strokeStyle = `hsla(260, 100%, 70%, ${bridge.opacity * 0.5})`;
+        ctx.strokeStyle = `hsla(${bridgeColor.match(/\d+/g)?.[0]}, 100%, 70%, ${bridge.opacity * 0.5})`;
         ctx.lineWidth = 1;
-        ctx.shadowColor = `hsl(260, 100%, 70%)`;
+        ctx.shadowColor = bridgeColor;
         ctx.shadowBlur = 10;
         ctx.stroke();
     });
@@ -375,12 +390,21 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         if (node.parent_id) {
           const parent = nodeMap.get(node.parent_id);
           if (parent) {
-            ctx.beginPath();
-            ctx.moveTo(parent.canvas_x, parent.canvas_y);
-            // Dynamic ripple on edges based on parent's temporal phase and flux
-            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5 + now * 0.001) * (parent.metrics.flux_level * 0.4);
+            let proximity = 0;
+            if (mousePos.current.x > 0) {
+                const dx = parent.canvas_x - mousePos.current.x;
+                const dy = parent.canvas_y - mousePos.current.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                proximity = Math.max(0, 1 - dist / 200);
+            }
+            const rippleSpeed = 0.001 + proximity * 0.004;
+            const temporalWarp = Math.sin(parent.metrics.temporal_phase * 5 + now * rippleSpeed) * (parent.metrics.flux_level * 0.5);
+            
             const controlX = (parent.canvas_x + node.canvas_x) / 2 + (node.canvas_y - parent.canvas_y) * temporalWarp;
             const controlY = (parent.canvas_y + node.canvas_y) / 2 + (parent.canvas_x - node.canvas_x) * temporalWarp;
+            
+            ctx.beginPath();
+            ctx.moveTo(parent.canvas_x, parent.canvas_y);
             ctx.quadraticCurveTo(controlX, controlY, node.canvas_x, node.canvas_y);
             
             ctx.strokeStyle = `hsla(${180 + parent.metrics.temporal_phase * 20}, 80%, 60%, 0.3)`;
@@ -416,8 +440,11 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
+    
+    let resizeObserver: ResizeObserver;
 
     const handleResize = () => {
+        if (!container) return;
         const dpr = window.devicePixelRatio || 1;
         const rect = container.getBoundingClientRect();
         canvas.width = rect.width * dpr;
@@ -429,27 +456,27 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
         remapNodes();
     };
 
-    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
     const handleMouseMove = (e: MouseEvent) => {
+      if (!container) return;
       const rect = container.getBoundingClientRect();
       mousePos.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
       
-      // Create particle burst
       const newParticles: Particle[] = [];
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 5; i++) {
           newParticles.push({
               id: Math.random(),
               x: mousePos.current.x,
               y: mousePos.current.y,
-              vx: (Math.random() - 0.5) * 1.5,
-              vy: (Math.random() - 0.5) * 1.5,
-              life: 50, // frames
-              color: `hsla(var(--accent), ${Math.random() * 0.5 + 0.5})`
+              vx: (Math.random() - 0.5) * 2,
+              vy: (Math.random() - 0.5) * 2,
+              life: 60,
+              color: `hsla(${180 + Math.random() * 80}, 100%, 75%, ${Math.random() * 0.5 + 0.5})`
           });
       }
-      setParticles(prev => [...prev.slice(-200), ...newParticles]);
+      setParticles(prev => [...prev.slice(-300), ...newParticles]);
     };
     
     const handleMouseLeave = () => {
@@ -464,12 +491,16 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     animationFrameId.current = requestAnimationFrame(animate);
 
     return () => {
-      resizeObserver.disconnect();
+      if (resizeObserver && container) {
+        resizeObserver.unobserve(container);
+      }
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
-      container.removeEventListener('mousemove', handleMouseMove);
-      container.removeEventListener('mouseleave', handleMouseLeave);
+      if (container) {
+        container.removeEventListener('mousemove', handleMouseMove);
+        container.removeEventListener('mouseleave', handleMouseLeave);
+      }
     };
   }, [remapNodes, animate]);
 
