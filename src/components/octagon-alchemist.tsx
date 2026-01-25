@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Maximize, Minimize } from 'lucide-react';
 import { base32Encode, sigilToWorldState, type WorldState } from '@/lib/sigil-engine';
 import SigilWorldVisualization from './sigil-world-visualization';
 import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } from '@/lib/world-engine';
@@ -13,6 +13,7 @@ import type { FluxEvent, ConscienceEvent } from '@/lib/math-core';
 import FluxControls from './flux-controls';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
 import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
+import WorldShaper from './world-shaper';
 
 const defaultCode = `// Welcome to The Compass Observer.
 // Place your code upon the altar to begin the observation.
@@ -40,6 +41,8 @@ export default function CompassObserver() {
   const [resistanceEngaged, setResistanceEngaged] = useState(false);
   const [isBeaconActive, setIsBeaconActive] = useState(false);
   const [lastScan, setLastScan] = useState<string>('');
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
 
   useEffect(() => {
     // Initialize with a system ready message on mount, avoiding hydration errors.
@@ -130,6 +133,21 @@ export default function CompassObserver() {
       setWorld(w => applyConscienceEventToWorld(w, event));
       addLog('system', `Conscience event triggered: ${event.type}`);
   };
+
+  const handleShapeWorld = useCallback((newVisuals: Partial<WorldState['visuals']>) => {
+    setWorld(w => {
+        if (!w) return null;
+        const shapedWorld = {
+            ...w,
+            visuals: {
+                ...w.visuals,
+                ...newVisuals,
+            }
+        };
+        addLog('system', `SYSTEM FIT: World shaped by Architect's hand. Visual parameters updated.`);
+        return shapedWorld;
+    });
+  }, [addLog]);
 
   const fluxActions = {
       temporalShift: (direction: 'forward' | 'backward') => handleFluxEvent({ type: 'temporal_shift', direction }),
@@ -235,17 +253,34 @@ export default function CompassObserver() {
 
         {/* Center Column */}
         <div className="xl:col-span-2 flex flex-col gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="font-headline">The Sigil World</CardTitle>
-                <CardDescription>
-                  This is a living data-sculpture of your code's essence. The sigil—a unique fingerprint of your input—deterministically generates this pocket universe, defining its physical laws, ethical alignment, and visual structure. It is a direct, repeatable, and interactive translation of abstract logic into a dynamic, aesthetic form.
-                </CardDescription>
+           <Card>
+              <CardHeader className="flex flex-row items-start justify-between">
+                <div className="max-w-[calc(100%-4rem)]">
+                  <CardTitle className="font-headline">The Sigil World</CardTitle>
+                  <CardDescription>
+                    This is a living data-sculpture of your code's essence. The sigil—a unique fingerprint of your input—deterministically generates this pocket universe, defining its physical laws, ethical alignment, and visual structure. It is a direct, repeatable, and interactive translation of abstract logic into a dynamic, aesthetic form.
+                  </CardDescription>
+                </div>
+                <Button variant="outline" size="icon" onClick={() => setIsFullScreen(true)} className="flex-shrink-0">
+                    <Maximize className="h-4 w-4" />
+                    <span className="sr-only">Enter Fullscreen</span>
+                </Button>
               </CardHeader>
               <CardContent className="p-0">
-                <SigilWorldVisualization world={world} tick={tick} />
+                <SigilWorldVisualization world={world} tick={tick} className="h-[600px]" />
               </CardContent>
             </Card>
+            {isFullScreen && (
+              <div className="fixed inset-0 z-50 bg-black/95 p-4 flex items-center justify-center animate-in fade-in-50">
+                  <div className="relative w-full h-full">
+                      <SigilWorldVisualization world={world} tick={tick} className="w-full h-full" />
+                      <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setIsFullScreen(false)}>
+                          <Minimize className="h-6 w-6" />
+                          <span className="sr-only">Exit Fullscreen</span>
+                      </Button>
+                  </div>
+              </div>
+            )}
         </div>
 
         {/* Right Column */}
@@ -265,6 +300,11 @@ export default function CompassObserver() {
                             resistanceEngaged: resistanceEngaged,
                         }}
                         actions={conscienceActions}
+                        disabled={isProcessing}
+                    />
+                    <WorldShaper 
+                        world={world.visuals} 
+                        onShape={handleShapeWorld}
                         disabled={isProcessing}
                     />
                 </>

@@ -2,17 +2,18 @@
 
 import { motion } from "framer-motion";
 import type { WorldState } from "@/lib/sigil-engine";
-import { useMemo } from "react";
+import { cn } from "@/lib/utils";
 
 interface Props {
   world: WorldState | null;
   tick: number;
+  className?: string;
 }
 
-export default function SigilWorldVisualization({ world, tick }: Props) {
+export default function SigilWorldVisualization({ world, tick, className }: Props) {
   if (!world) {
     return (
-        <div className="relative flex items-center justify-center w-full h-[600px] bg-black/80 rounded-xl overflow-hidden">
+        <div className={cn("relative flex items-center justify-center w-full bg-black/80 rounded-xl overflow-hidden", className)}>
             <div className="text-primary/50 font-mono">Awaiting Sigil...</div>
         </div>
     );
@@ -21,7 +22,7 @@ export default function SigilWorldVisualization({ world, tick }: Props) {
   const { visuals, flux, conscience, futureStates = [] } = world;
 
   return (
-    <div className="relative w-full h-[600px] bg-black/80 rounded-xl overflow-hidden">
+    <div className={cn("relative w-full bg-black/80 rounded-xl overflow-hidden", className)}>
       {/* Nebulae */}
       <motion.div
         key="nebula-1"
