@@ -6,15 +6,8 @@ This document outlines the purpose and role of each key script within the Octago
 
 *   **`src/app/page.tsx`**: The main entry point of the application. Its sole purpose is to materialize the `OctagonAlchemist` interface.
 *   **`src/app/layout.tsx`**: The foundational blueprint for the user interface. It defines the global styles, fonts, and overall page structure.
-*   **`src/components/octagon-alchemist.tsx`**: This is your command console, the **Architect's Mind**. It orchestrates the entire ritual, managing the code input, triggering the transmutation, calling upon the AI Oracle, and rendering the sub-agencies (log, visualization, controls).
-*   **`src/components/nexus-log.tsx`**: The system's official chronicler. It records all system events, from transmutation and anomaly detection to the Oracle's final interpretations.
-
-### AI Agencies (The Oracle)
-
-*   **`src/ai/genkit.ts`**: The power source for the Oracle. This script initializes and configures the Genkit AI framework, connecting us to the Gemini models.
-*   **`src/ai/flows/generate-alien-signal-anomaly.ts`**: A specialized AI agent that listens for chaotic signals within the code's essence. When it detects anomalies, it generates cryptic, thematic messages from the void.
-*   **`src/ai/flows/explain-output-flow.ts`**: The voice of the **Nexus Oracle**. This AI agent synthesizes the results of the transmutation—the Genius Sigil and any detected anomalies—into a cohesive, narrative explanation.
-*   **`src/app/actions.ts`**: The secure communication channel to the AI agencies. These server-side functions are the only path through which the user interface can request insights from the Oracle.
+*   **`src/components/octagon-alchemist.tsx`**: This is your command console, the **Architect's Mind**. It orchestrates the entire ritual, managing the code input, triggering the transmutation, and rendering the sub-agencies (log, visualization, controls).
+*   **`src/components/nexus-log.tsx`**: The system's official chronicler. It records all system events from the transmutation.
 
 ### Simulation & World Engine
 

@@ -5,8 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import NexusLog, { type LogEntry } from '@/components/nexus-log';
-import { triggerAnomalyGeneration, triggerExplanation } from '@/app/actions';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { base32Encode, sigilToWorldState, type WorldState } from '@/lib/sigil-engine';
 import SigilWorldVisualization from './sigil-world-visualization';
 import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } from '@/lib/world-engine';
@@ -33,8 +32,6 @@ export default function OctagonAlchemist() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [geniusOutput, setGeniusOutput] = useState<string | null>(null);
-  const [isExplaining, setIsExplaining] = useState<boolean>(false);
-  const [explanation, setExplanation] = useState<string | null>(null);
   
   const [world, setWorld] = useState<WorldState | null>(null);
   const [tick, setTick] = useState(0);
@@ -80,63 +77,23 @@ export default function OctagonAlchemist() {
     if (isProcessing) return;
     setIsProcessing(true);
     setGeniusOutput(null);
-    setExplanation(null);
     addLog('system', 'Digesting code essence...');
 
     try {
       const encoder = new TextEncoder();
       const codeBytes = encoder.encode(code);
       const hashBuffer = await crypto.subtle.digest('SHA-256', codeBytes);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
       
       const sigil = base32Encode(new Uint8Array(hashBuffer));
       
       setGeniusOutput(sigil);
       addLog('letters', `Genius Sigil: ${sigil}`);
 
-      // Check for anomalies
-      const anomalyBytes = hashArray.filter(byte => byte > 200);
-      if (anomalyBytes.length > 0) {
-        addLog('system', `Anomalies detected! ${anomalyBytes.length} strange fluctuations... Querying the void...`);
-        const digest = Array.from(hashArray).map(b => b.toString(16).padStart(2, '0')).join('');
-        const result = await triggerAnomalyGeneration(digest, anomalyBytes.length);
-        if (result && result.anomalyMessages) {
-          result.anomalyMessages.forEach(message => {
-            addLog('anomaly', `Alien Signal: ${message}`);
-          });
-        }
-      }
     } catch (error) {
       console.error('Error during genius pull:', error);
       addLog('system', 'An error occurred during the ritual.');
     } finally {
       setIsProcessing(false);
-    }
-  };
-
-  const handleExplainOutcome = async () => {
-    if (!geniusOutput || isExplaining) return;
-    setIsExplaining(true);
-    setExplanation(null);
-    addLog('system', 'Consulting the Nexus Oracle for an interpretation...');
-
-    try {
-      const anomalyMessages = logs
-        .filter(log => log.type === 'anomaly')
-        .map(log => log.content.replace('Alien Signal: ', ''));
-      
-      const result = await triggerExplanation(geniusOutput, anomalyMessages);
-
-      if (result) {
-        setExplanation(result.explanation);
-        addLog('system', 'The Oracle has spoken.');
-      }
-    } catch (error) {
-      console.error('Error getting explanation:', error);
-      addLog('system', "The Oracle's voice was lost to static.");
-      setExplanation("The Oracle's voice was lost to static. The connection is unstable.");
-    } finally {
-      setIsExplaining(false);
     }
   };
 
@@ -225,37 +182,6 @@ export default function OctagonAlchemist() {
                   <CardContent>
                     <div className="font-mono text-center text-xl lg:text-2xl tracking-widest break-all p-4 bg-background/50 rounded-lg border border-primary/20 shadow-inner">
                       {geniusOutput}
-                    </div>
-                    <Button
-                      variant="outline"
-                      onClick={handleExplainOutcome}
-                      disabled={isExplaining || isProcessing}
-                      className="w-full mt-4 border-accent/50 text-accent hover:bg-accent/10"
-                    >
-                      {isExplaining ? (
-                        <>
-                          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                          Consulting...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="mr-2 h-5 w-5" />
-                          Consult the Oracle
-                        </>
-                      )}
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-              {explanation && (
-                <Card className="mt-4 bg-background/30 border-accent/30">
-                  <CardHeader>
-                    <CardTitle className="font-headline text-accent">Oracle's Interpretation</CardTitle>
-                    <CardDescription>A message from the void, interpreting the outcome.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-base text-foreground/90 p-4 bg-background/50 rounded-lg border border-accent/20 shadow-inner prose prose-invert prose-p:my-2">
-                      <p>{explanation}</p>
                     </div>
                   </CardContent>
                 </Card>

@@ -4,11 +4,11 @@ import { useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from './ui/scroll-area';
-import { AlertTriangle, Bot, Binary } from 'lucide-react';
+import { Bot, Binary } from 'lucide-react';
 
 export type LogEntry = {
   id: string;
-  type: 'letters' | 'anomaly' | 'system';
+  type: 'letters' | 'system';
   content: string;
 };
 
@@ -19,13 +19,11 @@ interface NexusLogProps {
 const logTypeStyles = {
   system: 'text-muted-foreground',
   letters: 'text-foreground',
-  anomaly: 'text-accent font-semibold',
 };
 
 const logTypeIcons = {
     system: <Bot className="h-4 w-4" />,
     letters: <Binary className="h-4 w-4" />,
-    anomaly: <AlertTriangle className="h-4 w-4 text-accent" />
 }
 
 export default function NexusLog({ logs }: NexusLogProps) {
