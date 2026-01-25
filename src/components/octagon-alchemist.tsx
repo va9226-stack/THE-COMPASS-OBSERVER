@@ -12,6 +12,7 @@ import { evolveWorldState, applyFluxEventToWorld, applyConscienceEventToWorld } 
 import type { FluxEvent, ConscienceEvent } from '@/lib/math-core';
 import FluxControls from './flux-controls';
 import ConscientiousnessCoreControls from './conscientiousness-core-controls';
+import ThreatMonitor, { type ThreatLevel } from './threat-monitor';
 
 const defaultCode = `// Welcome to the Octagon Alchemist.
 // Paste your code here to begin the ritual.
@@ -38,14 +39,15 @@ export default function OctagonAlchemist() {
 
   const [resistanceEngaged, setResistanceEngaged] = useState(false);
   const [isBeaconActive, setIsBeaconActive] = useState(false);
+  const [lastScan, setLastScan] = useState<string>('');
 
   useEffect(() => {
-    // Initialize with a system ready message on mount
-    const existingLog = logs.find(log => log.content === 'System ready. Awaiting input.');
-    if (!existingLog) {
-        setLogs(prev => [...prev, { id: crypto.randomUUID(), type: 'system', content: 'System ready. Awaiting input.' }]);
+    // Initialize with a system ready message on mount, avoiding hydration errors.
+    if (logs.length === 0) {
+      setLogs([{ id: 'init', type: 'system', content: 'System ready. Awaiting input.' }]);
+      setLastScan(new Date().toISOString());
     }
-  }, [logs]);
+  }, [logs.length]);
 
   const addLog = useCallback((type: LogEntry['type'], content: string) => {
     setLogs(prev => [...prev, { id: crypto.randomUUID(), type, content }]);
@@ -67,10 +69,13 @@ export default function OctagonAlchemist() {
     const evolutionInterval = setInterval(() => {
         setWorld(currentWorld => evolveWorldState(currentWorld, resistanceEngaged));
         setTick(prev => prev + 1);
+        if (tick % 20 === 0) {
+            setLastScan(new Date().toISOString());
+        }
     }, 150); // Evolve world state at a regular interval
 
     return () => clearInterval(evolutionInterval);
-  }, [world, resistanceEngaged]);
+  }, [world, resistanceEngaged, tick]);
 
 
   const handlePullGenius = async () => {
@@ -88,6 +93,7 @@ export default function OctagonAlchemist() {
       
       setGeniusOutput(sigil);
       addLog('letters', `Genius Sigil: ${sigil}`);
+      setLastScan(new Date().toISOString());
 
     } catch (error) {
       console.error('Error during genius pull:', error);
@@ -129,6 +135,28 @@ export default function OctagonAlchemist() {
     if (alignmentValue < 0.7) return "Balanced";
     return "Harmony";
   };
+
+  const calculateThreatLevel = (worldState: WorldState | null): ThreatLevel => {
+    if (!worldState) return 'none';
+
+    const { flux, conscience } = worldState;
+
+    if (flux.fluxLevel > 2.8 && flux.realityCoherence < 0.75 && conscience.ethicalAlignment < 0.2) {
+      return 'imminent';
+    }
+    if (flux.fluxLevel > 2.5 || flux.realityCoherence < 0.8) {
+      return 'high';
+    }
+    if (flux.processingMultiplier > 2.5 && conscience.ethicalAlignment < 0.4) {
+      return 'medium';
+    }
+    if (flux.fluxLevel > 2.0 || conscience.integrityScore < 0.7) {
+      return 'low';
+    }
+    return 'none';
+  };
+
+  const threatLevel = calculateThreatLevel(world);
 
   return (
     <div className="w-full max-w-[1600px] mx-auto flex flex-col gap-8">
@@ -210,6 +238,7 @@ export default function OctagonAlchemist() {
         <div className="xl:col-span-1 flex flex-col gap-6">
             {world && (
                 <>
+                    <ThreatMonitor threatLevel={threatLevel} lastScan={lastScan} />
                     <FluxControls 
                         fluxState={world.flux} 
                         actions={fluxActions}
