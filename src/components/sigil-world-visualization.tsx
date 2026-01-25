@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { useMemo } from 'react';
 import { sigilToWorldState } from '@/lib/sigil-engine';
+import { cn } from "@/lib/utils";
 
 type WorldState = ReturnType<typeof sigilToWorldState> | null;
 
@@ -18,6 +19,8 @@ export default function SigilWorldVisualization({ world }: { world: WorldState }
 
   const { visuals, flux, conscience } = world;
 
+  const isOverloaded = flux.fluxLevel > 2.9;
+
   const particles = useMemo(() => Array.from({ length: Math.floor(visuals.cityEmergenceRate * 40) }), [visuals.cityEmergenceRate]);
 
   return (
@@ -25,13 +28,20 @@ export default function SigilWorldVisualization({ world }: { world: WorldState }
       
       {/* Central Disk */}
       <motion.div
-        className="absolute left-1/2 top-1/2 w-40 h-40 rounded-full bg-gradient-to-br from-primary to-accent"
+        className={cn(
+            "absolute left-1/2 top-1/2 w-40 h-40 rounded-full",
+            isOverloaded ? "bg-gradient-to-br from-destructive to-primary" : "bg-gradient-to-br from-primary to-accent"
+        )}
         style={{ transform: "translate(-50%, -50%)" }}
         animate={{
           rotate: flux.temporalPhase * 20,
-          scale: 1 + visuals.gravityDefiance * 0.3
+          scale: isOverloaded 
+            ? [1.5, 1.3, 1.6, 1.2, 1.5] 
+            : 1 + visuals.gravityDefiance * 0.3
         }}
-        transition={{ type: 'spring', stiffness: 50 }}
+        transition={isOverloaded 
+            ? { duration: 0.2, repeat: Infinity, ease: "linear" } 
+            : { type: 'spring', stiffness: 50 }}
       />
 
       {/* Saturn Rings */}
