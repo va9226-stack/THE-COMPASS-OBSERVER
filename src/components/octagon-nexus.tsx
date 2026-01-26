@@ -220,36 +220,31 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     if (node.node_type === 'capital_district') {
       ctx.save();
       ctx.translate(canvas_x, canvas_y);
-      const logoScale = radius * 0.02; 
+      const logoScale = radius * 0.03;
       ctx.scale(logoScale, logoScale);
       
+      // Draw Silver inverted V part
       ctx.beginPath();
-      ctx.moveTo(-16.93, 23.99);
-      ctx.lineTo(4.4, 3.48);
-      ctx.lineTo(4.4, -9.05);
+      ctx.moveTo(-20, 10);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(20, 10);
+      ctx.lineTo(15, 10);
+      ctx.lineTo(0, -2);
+      ctx.lineTo(-15, 10);
       ctx.closePath();
-      ctx.fillStyle = "hsl(var(--chart-4) / 0.7)";
+      ctx.fillStyle = "hsl(var(--muted) / 0.9)";
       ctx.fill();
 
+      // Draw Blue V part
       ctx.beginPath();
-      ctx.moveTo(27.4, -14.94);
-      ctx.lineTo(4.4, -9.05);
-      ctx.lineTo(4.4, 3.48);
-      ctx.lineTo(16.42, -3.58);
+      ctx.moveTo(-15, -10);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(15, -10);
+      ctx.lineTo(10, -10);
+      ctx.lineTo(0, 2);
+      ctx.lineTo(-10, -10);
       ctx.closePath();
-      ctx.fillStyle = "hsl(var(--chart-1) / 0.9)";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(27.4, -14.94);
-      ctx.lineTo(16.42, -3.58);
-      ctx.lineTo(4.4, 3.48);
-      ctx.lineTo(4.4, 3.48);
-      ctx.lineTo(4.4, 3.48);
-      ctx.lineTo(4.4, -9.05);
-      ctx.lineTo(27.4, -14.94);
-      ctx.closePath();
-      ctx.fillStyle = "hsl(var(--primary) / 0.8)";
+      ctx.fillStyle = "hsl(var(--chart-5) / 1.0)";
       ctx.fill();
 
       ctx.restore();
@@ -459,7 +454,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
     
     newPulses.forEach(pulse => drawPulse(ctx, pulse));
     ghostNodesRef.current.forEach(ghost => drawGhostNode(ctx, ghost));
-    drawableNodesRef.current.forEach(node => drawNode(ctx, a));
+    drawableNodesRef.current.forEach(node => drawNode(ctx, node));
 
     animationFrameId.current = requestAnimationFrame(animate);
   }, [particles, pulses, updateGhostNodes, drawNode, drawPulse, drawGhostNode, getNodeColor]);
@@ -521,7 +516,7 @@ export default function OctagonNexus({ animationTrigger, nodes: propNodes }: Oct
 
     return () => {
       if (resizeObserver && container) {
-        resizeObserver.unobserve(container);
+        resizeObserver.disconnect();
       }
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
